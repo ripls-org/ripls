@@ -70,7 +70,7 @@ func (m *MockService) HasDevices(ctx context.Context, userID string) bool {
 }
 
 // UnregisterDevice is a no-op for the mock.
-func (m *MockService) UnregisterDevice(ctx context.Context, deviceToken string) error {
+func (m *MockService) UnregisterDevice(ctx context.Context, target Target) error {
 	return nil
 }
 

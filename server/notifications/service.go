@@ -28,8 +28,10 @@ type Service interface {
 	// HasDevices checks if a user has any registered devices
 	HasDevices(ctx context.Context, userID string) bool
 
-	// UnregisterDevice removes a device token (shared with device service)
-	UnregisterDevice(ctx context.Context, deviceToken string) error
+	// UnregisterDevice removes the registration target identifies (shared
+	// with device service). A registration that does not exist is not an
+	// error.
+	UnregisterDevice(ctx context.Context, target Target) error
 
 	// SendPhoneOptInWelcome sends the one-time opt-in confirmation ("welcome")
 	// text to a user's freshly verified phone via the platform SMS/RCS channel.
@@ -44,15 +46,46 @@ type Service interface {
 // installation ID, but the two are different identifiers and are not
 // interchangeable — sending a registration token in the FID slot does not
 // work. So both travel together: the provider uses the installation ID when
-// the client reported one and falls back to the token otherwise, which keeps
-// every already-registered device working unchanged. See #3043.
+// the registration has one and falls back to the token otherwise, which
+// keeps every already-registered device working unchanged. See #3043.
+//
+// At least one of the two is set.
 type Target struct {
-	// DeviceToken is the FCM registration token. Always present.
+	// DeviceToken is the FCM registration token. Empty for registrations made
+	// by clients that register with the installation ID alone.
 	DeviceToken string
 
-	// InstallationID is the Firebase installation ID, when the client
-	// supplied one at registration. Empty for older registrations.
+	// InstallationID is the Firebase installation ID. Empty for
+	// registrations made before clients reported one.
 	InstallationID string
+}
+
+// LookupDevice returns the registration target identifies, or nil when there
+// is none.
+//
+// The installation ID is tried first: it is what current clients register
+// with, and an app instance that once registered a token as well keeps the
+// same installation ID after it stops sending the token. An empty field is
+// never used as a key, so a registration without a token cannot match a
+// lookup without one.
+func LookupDevice(ctx context.Context, st *storage.ProtoSQLStorage, target Target) (*models.UserDevice, error) {
+	keys := []struct{ field, value string }{
+		{"installation_id", target.InstallationID},
+		{"device_token", target.DeviceToken},
+	}
+	for _, key := range keys {
+		if key.value == "" {
+			continue
+		}
+		messages, err := st.QueryByField(ctx, key.field, key.value, &models.UserDevice{})
+		if err != nil {
+			return nil, err
+		}
+		if len(messages) > 0 {
+			return messages[0].(*models.UserDevice), nil
+		}
+	}
+	return nil, nil
 }
 
 // Provider handles sending notifications for a specific platform.
@@ -172,7 +205,10 @@ func (s *service) NotifyUser(ctx context.Context, userID string, notification *m
 					"device_token", logging.MaskToken(device.DeviceToken),
 					"platform", device.Platform,
 				)
-				if unregErr := s.UnregisterDevice(ctx, device.DeviceToken); unregErr != nil {
+				// Delete this row, not "whatever matches its token": a
+				// registration made with an installation ID alone has no
+				// token to look up by.
+				if unregErr := s.deleteDevice(ctx, device); unregErr != nil {
 					logger.ErrorContext(ctx, "failed to unregister invalid device",
 						"device_id", device.Id,
 						"error", unregErr,
@@ -240,14 +276,21 @@ func (s *service) HasDevices(ctx context.Context, userID string) bool {
 	return err == nil && len(devices) > 0
 }
 
-// UnregisterDevice removes a device token.
-func (s *service) UnregisterDevice(ctx context.Context, deviceToken string) error {
-	device, err := s.getDeviceByToken(ctx, deviceToken)
+// UnregisterDevice removes the registration target identifies.
+func (s *service) UnregisterDevice(ctx context.Context, target Target) error {
+	device, err := LookupDevice(ctx, s.storage, target)
 	if err != nil {
+		return fmt.Errorf("failed to look up device: %w", err)
+	}
+	if device == nil {
 		// Not found is OK (idempotent)
 		return nil
 	}
+	return s.deleteDevice(ctx, device)
+}
 
+// deleteDevice removes one registration row.
+func (s *service) deleteDevice(ctx context.Context, device *models.UserDevice) error {
 	if err := s.storage.Delete(ctx, device); err != nil {
 		// A concurrent caller may have deleted the same row between our
 		// lookup and our DELETE (e.g. two NotifyUser calls cleaning up the
@@ -274,20 +317,6 @@ func (s *service) getUserDevices(ctx context.Context, userID string) ([]*models.
 	}
 
 	return devices, nil
-}
-
-// getDeviceByToken finds a device by its token.
-func (s *service) getDeviceByToken(ctx context.Context, deviceToken string) (*models.UserDevice, error) {
-	messages, err := s.storage.QueryByField(ctx, "device_token", deviceToken, &models.UserDevice{})
-	if err != nil {
-		return nil, err
-	}
-
-	if len(messages) == 0 {
-		return nil, fmt.Errorf("device not found")
-	}
-
-	return messages[0].(*models.UserDevice), nil
 }
 
 // updateDeviceLastUsed updates the last_used_unix_sec field for a device.

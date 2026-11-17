@@ -502,8 +502,11 @@ type failService struct{}
 func (f *failService) NotifyUser(_ context.Context, _ string, _ *models.Notification) error {
 	return errSendFailed
 }
-func (f *failService) HasDevices(_ context.Context, _ string) bool        { return true }
-func (f *failService) UnregisterDevice(_ context.Context, _ string) error { return nil }
+func (f *failService) HasDevices(_ context.Context, _ string) bool { return true }
+func (f *failService) UnregisterDevice(_ context.Context, _ notifications.Target) error {
+	return nil
+}
+
 func (f *failService) SendPhoneOptInWelcome(_ context.Context, _ *models.User) error {
 	return nil
 }

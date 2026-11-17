@@ -52,27 +52,55 @@ func (s *Service) RegisterDeviceToken(
 		"has_installation_id", req.Msg.InstallationId != "",
 	)
 
-	// Check if token already registered for this user
-	existing, err := s.getDeviceByToken(ctx, req.Msg.DeviceToken)
-	if err == nil && existing.UserId == authInfo.UserID {
+	target := notifications.Target{
+		DeviceToken:    req.Msg.DeviceToken,
+		InstallationID: req.Msg.InstallationId,
+	}
+	if target.DeviceToken == "" && target.InstallationID == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			fmt.Errorf("installation_id or device_token is required"))
+	}
+
+	// Check if this app instance is already registered. A current client
+	// identifies itself by installation ID alone; an older one sends a token,
+	// with or without an installation ID. LookupDevice matches on either, so
+	// an app instance that upgrades finds the row its older version made.
+	existing, err := notifications.LookupDevice(ctx, s.storage, target)
+	if err != nil {
+		logger.ErrorContext(ctx, "failed to look up device",
+			"error", err,
+		)
+		return nil, connecterr.Internal(ctx, "RegisterDeviceToken", err)
+	}
+	if existing != nil && existing.UserId == authInfo.UserID {
 		// Already registered, return existing ID (idempotent).
 		//
-		// Except for the installation ID: a device registered before the client
-		// started reporting one keeps re-registering the same token, so this
-		// early return is the only place that row is ever seen again. Without
-		// the update below it would stay on the deprecated token path forever
-		// (#3043).
-		if req.Msg.InstallationId != "" && existing.InstallationId != req.Msg.InstallationId {
-			existing.InstallationId = req.Msg.InstallationId
+		// Except for whichever identifier the row lacks or has out of date. A
+		// device registered before the client started reporting an
+		// installation ID keeps re-registering the same token, so this early
+		// return is the only place that row is ever seen again; without the
+		// update it would stay on the deprecated token path forever (#3043).
+		// An empty field in the request never clears a stored one: the token
+		// stays as the fallback address for a row that has it.
+		changed := false
+		if target.InstallationID != "" && existing.InstallationId != target.InstallationID {
+			existing.InstallationId = target.InstallationID
+			changed = true
+		}
+		if target.DeviceToken != "" && existing.DeviceToken != target.DeviceToken {
+			existing.DeviceToken = target.DeviceToken
+			changed = true
+		}
+		if changed {
 			if updErr := s.storage.Update(ctx, existing); updErr != nil {
-				// Non-fatal: the token path still delivers.
-				logger.WarnContext(ctx, "failed to backfill device installation ID",
+				// Non-fatal: the stored identifiers still deliver.
+				logger.WarnContext(ctx, "failed to update device identifiers",
 					"device_id", existing.Id,
 					"error", updErr,
 				)
 			}
 		}
-		logger.InfoContext(ctx, "device token already registered",
+		logger.InfoContext(ctx, "device already registered",
 			"device_id", existing.Id,
 		)
 		return connect.NewResponse(&api.RegisterDeviceTokenResponse{
@@ -80,9 +108,10 @@ func (s *Service) RegisterDeviceToken(
 		}), nil
 	}
 
-	// If token exists for different user, remove it (user switched accounts)
-	if err == nil && existing.UserId != authInfo.UserID {
-		logger.InfoContext(ctx, "device token belongs to different user, removing old registration",
+	// If the registration belongs to a different user, remove it (user
+	// switched accounts)
+	if existing != nil {
+		logger.InfoContext(ctx, "device belongs to different user, removing old registration",
 			"previous_user_id", existing.UserId,
 		)
 		if delErr := s.storage.Delete(ctx, existing); delErr != nil {
@@ -135,12 +164,22 @@ func (s *Service) UnregisterDeviceToken(
 		"user_email", logging.MaskEmail(authInfo.Email),
 	)
 
-	logger.InfoContext(ctx, "unregistering device token",
+	logger.InfoContext(ctx, "unregistering device",
 		"device_token", logging.MaskToken(req.Msg.DeviceToken),
+		"has_installation_id", req.Msg.InstallationId != "",
 	)
 
+	target := notifications.Target{
+		DeviceToken:    req.Msg.DeviceToken,
+		InstallationID: req.Msg.InstallationId,
+	}
+	if target.DeviceToken == "" && target.InstallationID == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			fmt.Errorf("installation_id or device_token is required"))
+	}
+
 	// Use shared unregister logic from notification service
-	if err := s.notificationService.UnregisterDevice(ctx, req.Msg.DeviceToken); err != nil {
+	if err := s.notificationService.UnregisterDevice(ctx, target); err != nil {
 		logger.ErrorContext(ctx, "failed to unregister device",
 			"error", err,
 		)
@@ -148,20 +187,6 @@ func (s *Service) UnregisterDeviceToken(
 	}
 
 	return connect.NewResponse(&api.UnregisterDeviceTokenResponse{}), nil
-}
-
-// getDeviceByToken finds a device by its token.
-func (s *Service) getDeviceByToken(ctx context.Context, deviceToken string) (*models.UserDevice, error) {
-	messages, err := s.storage.QueryByField(ctx, "device_token", deviceToken, &models.UserDevice{})
-	if err != nil {
-		return nil, err
-	}
-
-	if len(messages) == 0 {
-		return nil, fmt.Errorf("device not found")
-	}
-
-	return messages[0].(*models.UserDevice), nil
 }
 
 // convertPlatform converts API platform enum to models platform enum.

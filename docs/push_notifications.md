@@ -70,18 +70,24 @@ Client receives push → Calls GetCommunityEventsSince RPC → Updates UI
   - Handle token migration between users
 
 **Addressing (FCM installation ID vs. device token, #3043):**
-- `RegisterDeviceTokenRequest`/`UserDevice` carry both `device_token` and an
-  optional `installation_id` (the Firebase installation ID). FCM deprecated
-  addressing by registration token in favor of the installation ID, but the
-  two are different identifiers and are not interchangeable.
+- `RegisterDeviceTokenRequest`/`UserDevice` carry a `device_token` and an
+  `installation_id` (the Firebase installation ID); at least one is set. FCM
+  deprecated addressing by registration token in favor of the installation
+  ID, but the two are different identifiers and are not interchangeable.
+- The current client registers with the installation ID alone: `FCMService`
+  calls `FirebaseMessaging.register()`, reads the ID via the
+  `firebase_app_installations` package, and listens to `onRegistered` for
+  later changes. It no longer fetches a registration token. If the ID cannot
+  be read, nothing is registered and the next launch tries again.
+- Older clients send a token, with or without an installation ID. The server
+  matches a registration on either identifier (`notifications.LookupDevice`,
+  installation ID first), so an app instance that upgrades keeps the row its
+  older version made, stored token included.
 - [`server/notifications/fcm/provider.go`](../server/notifications/fcm/provider.go)
-  sends to the installation ID (`Target.InstallationID`) when the client
-  reported one, falling back to `Target.DeviceToken` otherwise — so devices
-  registered before the client sent an installation ID keep working
-  unchanged.
-- Client-side, `FCMService` reads the ID via the `firebase_app_installations`
-  package; a read failure is non-fatal and simply leaves the device on the
-  token-only path.
+  sends to the installation ID (`Target.InstallationID`) when the row has
+  one, falling back to `Target.DeviceToken` otherwise — so devices
+  registered before clients sent an installation ID keep working unchanged.
+  The fallback can go once no token-only rows remain.
 
 **Community Event Bus Integration:**
 - Push dispatch is an event-bus subscriber, not in-place service code. The
@@ -118,9 +124,8 @@ Client receives push → Calls GetCommunityEventsSince RPC → Updates UI
 
 **FCM Service** (`app/lib/services/fcm_service.dart`):
 - Request notification permissions
-- Get and register device tokens (plus the Firebase installation ID, when
-  readable) with server
-- Handle token refresh
+- Register with FCM and report the Firebase installation ID to the server
+- Re-register when FCM reports a new registration (`onRegistered`)
 - Display local notifications for foreground messages
 
 **App State Handling:**
@@ -571,7 +576,6 @@ flutter run -d <device-id>
    ```
    [FCMService] Initializing FCM service...
    [FCMService] Permission status: authorized
-   [FCMService] Got device token: <token>...
    [FCMService] Device registered with ID: <device-id>
    [FCMService] FCM service initialized successfully
    ```
