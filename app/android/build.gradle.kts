@@ -26,30 +26,18 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 
-    // TODO(#6): drop once camera_android_camerax puts concurrent-futures on
-    // its own compile classpath (or camera-core's POM stops scoping it
-    // `runtime`, or javac downgrades the diagnostic again — JDK-8370800).
-    //
-    // camera-core annotates fields such as
-    // SurfaceRequest.mSurfaceRecreationCompleter with JSpecify TYPE_USE
-    // annotations whose declared type comes from
-    // androidx.concurrent.futures.CallbackToFutureAdapter, but camera-core's POM
-    // scopes androidx.concurrent:concurrent-futures to `runtime` — so it is on
-    // the plugin's runtime classpath and absent from its compile classpath.
-    // javac 24+ turned "cannot attach type annotations: class file for X not
-    // found" from a warning into a hard error, so on JDK 25
-    // :camera_android_camerax:compileReleaseJavaWithJavac fails and takes the
-    // Android release build with it. compileOnly puts the class file where
-    // javac can read it without touching the runtime graph or the packaged app.
-    //
-    // Nested in withPlugin because the `compileOnly` configuration only exists
-    // once the Android library plugin has been applied to the subproject.
-    if (project.name == "camera_android_camerax") {
-        pluginManager.withPlugin("com.android.library") {
-            dependencies {
-                add("compileOnly", "androidx.concurrent:concurrent-futures:1.3.0")
-            }
-        }
+    // TODO(#60): Flutter 3.50.0 gives each plugin the app's `profile` build
+    // type by copying it whole, and ours sets a resValue and an
+    // applicationIdSuffix that the Android Gradle Plugin rejects in a library
+    // ("Build Type profile contains custom resource values, but the feature is
+    // disabled"). Flutter skips build types a plugin already has, so defining
+    // `profile` here first, with the fallbacks Flutter gives the app's, avoids
+    // the copy. Remove once versions.env pins a Flutter release with the
+    // upstream fix (flutter/flutter pull request 196692; expected in 3.50.1).
+    pluginManager.withPlugin("com.android.library") {
+        extensions.findByType<com.android.build.gradle.LibraryExtension>()
+            ?.buildTypes?.maybeCreate("profile")?.matchingFallbacks
+            ?.addAll(listOf("debug", "release"))
     }
 
     // Fix for plugins missing namespace (e.g., flutter_app_badger, add_2_calendar)
