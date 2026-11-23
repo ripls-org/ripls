@@ -84,15 +84,15 @@
     },
     {
       "description": "ONNX Runtime native + Go binding are version-coupled (binding requests an ORT C-API the native lib must support). Group them and hold below the API ceiling the runner image can support. Baked tool: automerge:false here is the safe default (majors stay manual via the global major rule); the minor/patch sibling rule below enables auto-merge once validate_runner_candidate.yaml proves the rebuilt runner image (#2395).",
-      "matchPackageNames": ["github.com/yalue/onnxruntime_go", "microsoft/onnxruntime"],
+      "matchPackageNames": ["github.com/yalue/onnxruntime_go", "Microsoft.ML.OnnxRuntime"],
       "groupName": "onnx runtime",
       "automerge": false,
       "labels": ["dependencies", "needs runner rebuild"]
     },
     {
       "description": "Capped at the tarball ceiling, not the API ceiling (#2416). Some ONNX Runtime patch releases are package-manager-only and publish no x64+aarch64 GitHub release tarball, so runners/Dockerfile's `onnxruntime-linux-x64-<v>.tgz` download 404s and the candidate runner image build fails (the PR sticks red on Validate Runner Candidate, caught live by #2370). 1.22.1/1.22.2 were two such releases, which is why this sat at <1.22.1 long after newer runtimes shipped. Raising it is gated on `npm run check:onnx-tarballs`, which asserts the pinned ONNXRUNTIME_VERSION publishes both tarballs — run it instead of reading this cap as a permanent ceiling. 1.29.0 publishes both. Raised to <1.33.0 on 2026-11-16: 1.32.0 publishes both (checked with that script), and the Go binding had moved on alone to a release that needs C-API 31, which the 1.29 runtime in the image does not have, so its pull request could only fail.",
-      "matchDatasources": ["github-releases"],
-      "matchPackageNames": ["microsoft/onnxruntime"],
+      "matchDatasources": ["nuget"],
+      "matchPackageNames": ["Microsoft.ML.OnnxRuntime"],
       "allowedVersions": "<1.33.0"
     },
     {
@@ -124,7 +124,7 @@
     },
     {
       "description": "Auto-merge minor/patch 'onnx runtime' group bumps once the candidate runner image is proven green (#2395), within the allowedVersions API ceiling above. See the versions.env sibling above for the ordering + label invariant.",
-      "matchPackageNames": ["github.com/yalue/onnxruntime_go", "microsoft/onnxruntime"],
+      "matchPackageNames": ["github.com/yalue/onnxruntime_go", "Microsoft.ML.OnnxRuntime"],
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,
       "addLabels": ["automerge"]
@@ -228,15 +228,14 @@
       "datasourceTemplate": "golang-version"
     },
     {
-      "description": "ONNX Runtime version mirror that scripts/check_versions.js enforces against versions.env: the prod Dockerfile `ARG ONNXRUNTIME_VERSION` default. Surfaced as microsoft/onnxruntime so it joins the 'onnx runtime' branch and updates in lockstep with versions.env ONNXRUNTIME_VERSION (the dockerfile manager does not track ARGs used only in a download URL, so without this the Dockerfile default never moves and Check Versions fails).",
+      "description": "ONNX Runtime version mirror that scripts/check_versions.js enforces against versions.env: the prod Dockerfile `ARG ONNXRUNTIME_VERSION` default. Surfaced as Microsoft.ML.OnnxRuntime so it joins the 'onnx runtime' branch and updates in lockstep with versions.env ONNXRUNTIME_VERSION (the dockerfile manager does not track ARGs used only in a download URL, so without this the Dockerfile default never moves and Check Versions fails).",
       "customType": "regex",
       "managerFilePatterns": ["/^Dockerfile$/"],
       "matchStrings": [
         "ARG ONNXRUNTIME_VERSION=(?<currentValue>\\S+)"
       ],
-      "depNameTemplate": "microsoft/onnxruntime",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "depNameTemplate": "Microsoft.ML.OnnxRuntime",
+      "datasourceTemplate": "nuget"
     }
   ]
 }

@@ -185,10 +185,12 @@ RUN git clone --depth 1 --branch ${FLUTTER_VERSION} \
     && dart --disable-analytics
 
 # ─── ONNX Runtime ────────────────────────────────────────────────────────────
-RUN wget -q "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}.tgz" \
-      -O /tmp/onnxruntime.tgz \
-    && tar -xzf /tmp/onnxruntime.tgz -C /tmp \
-    && cp /tmp/onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}/lib/libonnxruntime.so.${ONNXRUNTIME_VERSION} /usr/lib/ \
+# From Microsoft's NuGet package, as in the prod Dockerfile (the GitHub release
+# tarball went away with the microsoft/onnxruntime repository in November 2026).
+RUN wget -q "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${ONNXRUNTIME_VERSION}/microsoft.ml.onnxruntime.${ONNXRUNTIME_VERSION}.nupkg" \
+      -O /tmp/onnxruntime.nupkg \
+    && unzip -q -j /tmp/onnxruntime.nupkg "runtimes/linux-x64/native/libonnxruntime.so" -d /tmp/onnxruntime \
+    && install -m 0755 /tmp/onnxruntime/libonnxruntime.so /usr/lib/libonnxruntime.so.${ONNXRUNTIME_VERSION} \
     && ln -sf /usr/lib/libonnxruntime.so.${ONNXRUNTIME_VERSION} /usr/lib/libonnxruntime.so \
     && ldconfig \
     && rm -rf /tmp/onnxruntime*
