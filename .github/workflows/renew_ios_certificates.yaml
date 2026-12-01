@@ -29,6 +29,8 @@ jobs:
         working-directory: app
     steps:
       - name: Require the write credential
+        # Before the checkout, so the job's default directory does not exist yet.
+        working-directory: ${{ github.workspace }}
         env:
           MATCH_GIT_BASIC_AUTH_WRITE: ${{ secrets.MATCH_GIT_BASIC_AUTH_WRITE }}
         run: |
