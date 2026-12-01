@@ -576,6 +576,14 @@ against native ORT **1.32.0** in `Dockerfile` and `versions.env`
 > **(2)** let the fleet roll, **(3)** raise the binding. Step 1 is green on the
 > old fleet *and* the new one, which is what makes it safe to merge first.
 
+> **Superseded in November 2026.** The `microsoft/onnxruntime` repository and
+> its releases disappeared from GitHub, so both images and the `setup-toolchain`
+> action now install the library from Microsoft's NuGet package
+> (`Microsoft.ML.OnnxRuntime`), and Renovate tracks that package. Every NuGet
+> version carries the Linux libraries, so the tarball ceiling described below no
+> longer has a cause, and `npm run check:onnx-tarballs` has nothing to query.
+> The cap, the script and this section are still here pending #79.
+
 The remaining ceiling is the *tarball* ceiling, not the API ceiling
 ([#2416](https://github.com/Type2Fun-Foundation/ripls/issues/2416)): both images
 download `onnxruntime-linux-<arch>-<v>.tgz` from the GitHub release, and some ONNX
