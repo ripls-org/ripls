@@ -1,5 +1,5 @@
 # Git repository for storing certificates
-git_url(ENV["MATCH_GIT_URL"] || "https://github.com/Type2Fun-Foundation/ripls-ios-certs.git")
+git_url(ENV["MATCH_GIT_URL"] || "https://code.ripls.org/ripls-org/ripls-ios-certs.git")
 
 # Storage mode
 storage_mode("git")
