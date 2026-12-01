@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ripls 0.33.2 Release Notes - Ripls</title>
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/shared.css">
+    <link rel="stylesheet" href="../css/privacy-policy.css">
+</head>
+<body>
+    <header>
+        <img src="../assets/logo.png" alt="Ripls Logo" class="logo-image">
+        <div class="logo-text">ripls</div>
+    </header>
+
+    <section class="content-section">
+        <div class="content-wrapper">
+<h1 id="release-0.33.2">Release 0.33.2</h1>
+            <p class="release-date">December 1, 2026</p>
+<p>A maintenance release. The app is rebuilt on Flutter 3.50 with
+current Firebase, camera and keyboard libraries, and the server stops
+raising alarms about outages that were not happening. It is also the
+first iOS build from the project’s new home: 0.33.1 reached Android
+only.</p>
+<h2 id="bug-fixes">Bug Fixes</h2>
+<ul>
+<li><p><strong>No More False Outage Alerts</strong>: When someone closed
+the app or lost their connection halfway through a server health check,
+the server recorded the interrupted check as a failed dependency and
+kept reporting it for fifteen minutes. Health checks now run
+independently of the request that started them, and a real failure is
+rechecked after a minute instead of fifteen (#67)</p></li>
+<li><p><strong>Third-Party Outages Are Warnings, Not Pages</strong>: A
+failure of an outside service the server can run without, such as place
+lookup, is now filed as a warning that closes itself when the service
+recovers. Database and storage failures still page (#68)</p></li>
+<li><p><strong>Health Status Leaves Request Details Out</strong>: The
+public health status could include the full address of a failed outbound
+request. Error text is now limited to what went wrong (#67)</p></li>
+</ul>
+<h2 id="under-the-hood">Under the Hood</h2>
+<ul>
+<li><p><strong>Flutter 3.50</strong>: The app moved to Flutter 3.50,
+which ships the Material widgets as a separate package,
+<code>material_ui</code>; every screen now imports it from there.
+Android plugins define the profile build type that the new toolchain
+expects (#42, #60)</p></li>
+<li><p><strong>Current App Libraries</strong>: Firebase (FlutterFire),
+<code>keyboard_actions</code> 5 and <code>gal</code> 3 are current, and
+two Android build workarounds that are no longer needed were removed
+(#6, #29, #35, #49, #50, #56)</p></li>
+<li><p><strong>Toolchain</strong>: Go 1.27.4, Node.js 26, Gradle 9.9.1
+and the Android Gradle toolchain are current (#37, #44, #62, #69,
+#81)</p></li>
+<li><p><strong>Dependency Updates Run Themselves</strong>: Renovate runs
+on the project’s own forge. Routine updates merge when their checks
+pass, and the rest wait for review (#16, #31, #48)</p></li>
+<li><p><strong>Tracked TODOs</strong>: TODO comments that pointed at the
+old private tracker now point at open issues here, and proto files are
+checked for untracked ones (#22, #59)</p></li>
+<li><p><strong>Dependency Updates</strong>: Twenty-four routine
+dependency updates.</p></li>
+</ul>
+            <h2>Previous Releases</h2>
+            <ul>
+                <li><a href="0.33.1.html">0.33.1</a> &mdash; November
+14, 2026</li>
+                <li><a href="0.33.0.html">0.33.0</a> &mdash; October 23,
+2026</li>
+                <li><a href="0.32.0.html">0.32.0</a> &mdash; September
+19, 2026</li>
+                <li><a href="0.31.0.html">0.31.0</a> &mdash; August 16,
+2026</li>
+                <li><a href="0.30.1.html">0.30.1</a> &mdash; August 16,
+2026</li>
+            </ul>
+        </div>
+    </section>
+
+    <footer>
+        <p><a href="/">Back to Home</a></p>
+        <p>&copy; 2025 Type2Fun Foundation, PBC</p>
+    </footer>
+</body>
+</html>
