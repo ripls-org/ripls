@@ -197,6 +197,33 @@ platform :ios do
     )
   end
 
+  desc "Replace an expired distribution certificate and its App Store profile"
+  # Apple distribution certificates last a year, and `sync_certificates` is
+  # read-only in CI, so a release fails on an expired one until this has run.
+  # It issues a new certificate with the App Store Connect API key, makes a
+  # profile for it and commits both to the Match repository, so the credential
+  # in MATCH_GIT_BASIC_AUTHORIZATION must be able to push there. Run by
+  # .github/workflows/renew_ios_certificates.yaml.
+  lane :renew_certificates do
+    setup_ci if ENV['CI']
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
+      key_content: ENV["APP_STORE_CONNECT_KEY_CONTENT"],
+      is_key_content_base64: true
+    )
+
+    match(
+      type: "appstore",
+      readonly: false,
+      renew_expired_certs: true,
+      api_key: api_key,
+      git_url: ENV["MATCH_GIT_URL"],
+      app_identifier: ENV["APP_IDENTIFIER_IOS"] || CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    )
+  end
+
   desc "Build iOS app without signing (CI smoke test)"
   lane :build_only do
     # Smoke build: runner may not have GCP creds, so don't require the

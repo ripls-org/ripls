@@ -174,6 +174,27 @@ This creates a distribution certificate and App Store provisioning profile, both
 3. Create the basic auth string: `echo -n "username:token" | base64`
 4. Save this as `MATCH_GIT_BASIC_AUTH` secret
 
+On this project's own instance the certificates repository is
+`ripls-org/ripls-ios-certs` on the forge, private, and `MATCH_GIT_BASIC_AUTH`
+is the token of an account that can read that repository and nothing else.
+
+#### 1.3.4 Renew the Certificate Each Year
+
+Apple issues distribution certificates for one year. Release App reads the
+Match repository read-only, so after the certificate expires its iOS job fails
+with `Your certificate '….cer' is not valid`. The **Renew iOS Certificates**
+workflow (`.github/workflows/renew_ios_certificates.yaml`) issues a new
+certificate with the App Store Connect API key, makes a profile for it and
+commits both to the Match repository:
+
+1. Set the `MATCH_GIT_BASIC_AUTH_WRITE` secret to a credential that can push to
+   the Match repository, in the same base64 `username:token` form.
+2. Run the workflow from the Actions tab.
+3. Delete `MATCH_GIT_BASIC_AUTH_WRITE`, and revoke the token if it was made for
+   this.
+4. Rerun the failed release: Release App on the tag, with `platform` set to
+   the platform that failed.
+
 ### 1.4 Set Up App Store Connect API Key
 
 Create an API key for uploading to TestFlight:
