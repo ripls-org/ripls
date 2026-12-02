@@ -9,8 +9,8 @@ context:
   skills: [issue, audit]
   domain: infra
 freshness:
-  verified_commit: "0b1dd27"
-  verified_on: "2026-11-17"
+  verified_commit: "ba8dbbb"
+  verified_on: "2026-12-02"
 ---
 # Dependency & Toolchain Automation
 
@@ -106,8 +106,8 @@ non-obvious and was learned the hard way.
   and the review job reads that label.
 - **Blocked/pinned deps** (reasons in [Held-back dependencies](#held-back-dependencies)
   below): `analyzer` `<14` (freezed 4's
-  ceiling), `microsoft/onnxruntime` `<1.33` (release-tarball ceiling, checked by
-  `npm run check:onnx-tarballs`), `java` tracked
+  ceiling), `Microsoft.ML.OnnxRuntime` (NuGet) `<1.33` (a leftover cap from the
+  release-tarball ceiling; see the superseded note under the ONNX section), `java` tracked
   major-only (`temurin-<major>-jdk` apt naming),
   `@types/node` `<23` (tracks Node 22 runtime),
   `node` `<25` in `cloud_functions/package.json` and the two Cloud Functions
@@ -134,13 +134,13 @@ non-obvious and was learned the hard way.
   bump stays an individual, human-reviewed PR.
 - **`versions.env` custom manager:** each tracked line has a `# renovate:`
   annotation naming its datasource (Flutter / golang-version / node / java /
-  github-releases for ONNX). NDK has no clean datasource → tracked manually.
+  nuget for ONNX). NDK has no clean datasource → tracked manually.
 - **Mirror custom managers + grouping (so `check_versions.js` passes):** the Go
   version also lives in the `go.mod` directive, the prod Dockerfile `ARG
   GO_VERSION` default, and the setup-go pin in `generate-proto-code`; ONNX also
   lives in the Dockerfile `ARG ONNXRUNTIME_VERSION` default. Custom managers
   surface the Go mirrors as `depName: go` and the Dockerfile ONNX ARG as
-  `microsoft/onnxruntime`; a `go toolchain` packageRule (matched by **depName**,
+  `Microsoft.ML.OnnxRuntime`; a `go toolchain` packageRule (matched by **depName**,
   not datasource — that's what catches all four surfaces across managers) groups
   every Go surface into one branch, the duplicate dockerfile `golang` dep is
   disabled, and the ONNX mirror joins the `onnx runtime` group. Net: a Go or
