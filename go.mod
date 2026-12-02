@@ -33,7 +33,7 @@ require (
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
 	github.com/yalue/onnxruntime_go v1.38.0
 	golang.org/x/crypto v0.59.0
-	golang.org/x/image v0.46.0
+	golang.org/x/image v0.48.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.44.0
