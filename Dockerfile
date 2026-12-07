@@ -64,21 +64,26 @@ ARG ONNXRUNTIME_VERSION=1.32.0
 # (including /app/fetch-secrets), wget for the HEALTHCHECK below, ffmpeg for
 # media processing.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates wget ffmpeg \
+    ca-certificates wget ffmpeg unzip \
     && rm -rf /var/lib/apt/lists/*
 
-# Download and install ONNX Runtime
+# Download and install ONNX Runtime from Microsoft's NuGet package
+# (Microsoft.ML.OnnxRuntime), which is a zip holding the shared library for
+# each platform. It was the GitHub release tarball until the
+# microsoft/onnxruntime repository, releases included, disappeared from GitHub
+# in November 2026. The package names the library libonnxruntime.so; it is
+# installed under the versioned name the release tarball used.
 RUN ARCH=$(uname -m) && \
     if [ "$ARCH" = "x86_64" ]; then \
         ONNX_ARCH="x64"; \
     elif [ "$ARCH" = "aarch64" ]; then \
-        ONNX_ARCH="aarch64"; \
+        ONNX_ARCH="arm64"; \
     else \
         echo "Unsupported architecture: $ARCH" && exit 1; \
     fi && \
-    wget -q "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/onnxruntime-linux-${ONNX_ARCH}-${ONNXRUNTIME_VERSION}.tgz" -O /tmp/onnxruntime.tgz && \
-    tar -xzf /tmp/onnxruntime.tgz -C /tmp && \
-    cp /tmp/onnxruntime-linux-${ONNX_ARCH}-${ONNXRUNTIME_VERSION}/lib/libonnxruntime.so.${ONNXRUNTIME_VERSION} /usr/lib/ && \
+    wget -q "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${ONNXRUNTIME_VERSION}/microsoft.ml.onnxruntime.${ONNXRUNTIME_VERSION}.nupkg" -O /tmp/onnxruntime.nupkg && \
+    unzip -q -j /tmp/onnxruntime.nupkg "runtimes/linux-${ONNX_ARCH}/native/libonnxruntime.so" -d /tmp/onnxruntime && \
+    install -m 0755 /tmp/onnxruntime/libonnxruntime.so /usr/lib/libonnxruntime.so.${ONNXRUNTIME_VERSION} && \
     ln -s /usr/lib/libonnxruntime.so.${ONNXRUNTIME_VERSION} /usr/lib/libonnxruntime.so && \
     rm -rf /tmp/onnxruntime*
 

@@ -1,0 +1,85 @@
+name: Renew iOS Certificates
+
+# Replaces an expired iOS distribution certificate and its App Store
+# provisioning profile in the Match repository. Apple issues distribution
+# certificates for one year; Release App reads the Match repository read-only,
+# so once the certificate expires its iOS job fails with "Your certificate ...
+# is not valid" until this has run.
+#
+# Manual only. The release's own Match credential (MATCH_GIT_BASIC_AUTH) can
+# only read, so this needs MATCH_GIT_BASIC_AUTH_WRITE: a credential that can
+# push to the Match repository, in the same base64 `username:token` form. Set
+# that secret for the renewal and delete it afterwards; while it is absent this
+# workflow refuses to start. docs/release/automation.md has the steps.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: renew-ios-certificates
+  cancel-in-progress: false
+
+jobs:
+  renew:
+    # Instance-only (docs/infra/dependency_automation.md).
+    if: ${{ vars.INSTANCE_PIPELINES == 'true' }}
+    runs-on: self-hosted-mac
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Require the write credential
+        # Before the checkout, so the job's default directory does not exist yet.
+        working-directory: ${{ github.workspace }}
+        env:
+          MATCH_GIT_BASIC_AUTH_WRITE: ${{ secrets.MATCH_GIT_BASIC_AUTH_WRITE }}
+        run: |
+          if [ -z "$MATCH_GIT_BASIC_AUTH_WRITE" ]; then
+            echo "::error::MATCH_GIT_BASIC_AUTH_WRITE is not set. Set it to a credential that can push to the Match repository, run this again, then delete it."
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Fix git ownership (self-hosted runner)
+        run: git config --global --add safe.directory '*'
+
+      - name: Setup Ruby (self-hosted)
+        run: |
+          # Use homebrew Ruby on self-hosted Mac
+          echo "/opt/homebrew/opt/ruby/bin" >> $GITHUB_PATH
+          echo "/opt/homebrew/lib/ruby/gems/4.0.0/bin" >> $GITHUB_PATH
+          export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
+          ruby --version
+          gem install bundler --no-document --user-install
+
+      - name: Install Fastlane dependencies
+        run: |
+          bundle config set --local path vendor/bundle
+          bundle install
+
+      - name: Renew the certificate and profile
+        timeout-minutes: 15
+        env:
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTH_WRITE }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_KEY_CONTENT }}
+          # Match commits the new files to its repository; the runner account
+          # has no git identity of its own.
+          GIT_AUTHOR_NAME: ripls-ci
+          GIT_AUTHOR_EMAIL: ripls-ci@noreply.code.ripls.org
+          GIT_COMMITTER_NAME: ripls-ci
+          GIT_COMMITTER_EMAIL: ripls-ci@noreply.code.ripls.org
+        run: bundle exec fastlane ios renew_certificates
+
+      - name: Restore local keychain (self-hosted cleanup)
+        if: always()
+        run: |
+          # Delete the temporary keychain created by setup_ci
+          bundle exec fastlane run delete_keychain name:fastlane_tmp_keychain-db || true
+          # Restore the default keychain to the login keychain
+          security default-keychain -s ~/Library/Keychains/login.keychain-db || true

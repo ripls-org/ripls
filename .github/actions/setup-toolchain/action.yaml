@@ -436,7 +436,7 @@ runs:
 
         case "$(uname -m)" in
           x86_64)        arch=x64 ;;
-          aarch64|arm64) arch=aarch64 ;;
+          aarch64|arm64) arch=arm64 ;;
           *) echo "::error::unsupported architecture $(uname -m) for ONNX Runtime"; exit 1 ;;
         esac
 
@@ -444,13 +444,14 @@ runs:
         # other way round.
         if [ "$(id -u)" -eq 0 ]; then sudo() { "$@"; }; fi
 
-        name="onnxruntime-linux-${arch}-${VERSION}"
+        # Microsoft's NuGet package, as in both Dockerfiles: a zip holding the
+        # library for each platform, named without its version.
         tmp="$(mktemp -d)"
-        curl -fsSL --retry 3 -o "$tmp/ort.tgz" \
-          "https://github.com/microsoft/onnxruntime/releases/download/v${VERSION}/${name}.tgz"
-        tar -xzf "$tmp/ort.tgz" -C "$tmp"
+        curl -fsSL --retry 3 -o "$tmp/ort.nupkg" \
+          "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${VERSION}/microsoft.ml.onnxruntime.${VERSION}.nupkg"
+        unzip -q -j "$tmp/ort.nupkg" "runtimes/linux-${arch}/native/libonnxruntime.so" -d "$tmp"
 
-        sudo cp "$tmp/$name/lib/libonnxruntime.so.${VERSION}" /usr/lib/
+        sudo install -m 0755 "$tmp/libonnxruntime.so" "/usr/lib/libonnxruntime.so.${VERSION}"
         sudo ln -sf "/usr/lib/libonnxruntime.so.${VERSION}" /usr/lib/libonnxruntime.so
         sudo ldconfig
         rm -rf "$tmp"
