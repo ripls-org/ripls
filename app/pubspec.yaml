@@ -1,7 +1,7 @@
 name: ripls
 description: "Stop waiting for community. Start building it."
 publish_to: "none"
-version: 0.33.2
+version: 0.33.3
 
 environment:
   sdk: ^3.9.2
