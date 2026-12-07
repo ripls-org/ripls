@@ -16,16 +16,18 @@ enum DevicePlatform {
 
 // Register a device token for push notifications
 message RegisterDeviceTokenRequest {
-  // The device token (FCM token, APNs token, etc.)
+  // The push registration token. Sent by older clients only: current clients
+  // leave it empty and identify the app instance by installation_id. At least
+  // one of the two must be set.
   string device_token = 1;
 
   // The platform of this device
   DevicePlatform platform = 2;
 
-  // The Firebase installation ID for this app instance, when the client can
-  // supply one. FCM deprecated addressing a message by registration token in
-  // favour of the installation ID; the server sends to whichever it has, so
-  // an older client that omits this keeps working on device_token alone.
+  // The Firebase installation ID for this app instance. This is how current
+  // clients register; messages are addressed to it in preference to
+  // device_token. An older client that omits it keeps working on device_token
+  // alone.
   string installation_id = 3;
 }
 
@@ -36,8 +38,14 @@ message RegisterDeviceTokenResponse {
 
 // Unregister a device token
 message UnregisterDeviceTokenRequest {
-  // The device token to remove
+  // The push registration token of the registration to remove. Older clients
+  // only; see installation_id.
   string device_token = 1;
+
+  // The Firebase installation ID of the registration to remove. Takes
+  // precedence over device_token when both are set. At least one of the two
+  // must be set.
+  string installation_id = 2;
 }
 
 message UnregisterDeviceTokenResponse {}

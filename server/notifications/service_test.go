@@ -380,7 +380,7 @@ func TestUnregisterDevice(t *testing.T) {
 	device.Id = deviceID
 
 	// Unregister device
-	err = svc.UnregisterDevice(ctx, "token123")
+	err = svc.UnregisterDevice(ctx, Target{DeviceToken: "token123"})
 	if err != nil {
 		t.Fatalf("Failed to unregister device: %v", err)
 	}
@@ -400,9 +400,110 @@ func TestUnregisterDevice_NotFound(t *testing.T) {
 	ctx := context.Background()
 
 	// Unregister non-existent device (should be idempotent)
-	err := svc.UnregisterDevice(ctx, "nonexistent_token")
+	err := svc.UnregisterDevice(ctx, Target{DeviceToken: "nonexistent_token"})
 	if err != nil {
 		t.Errorf("Expected no error for unregistering non-existent device, got: %v", err)
+	}
+}
+
+// A registration made with an installation ID alone has an empty token. It
+// must be removable by installation ID, and removing it must not take a
+// different token-less registration with it.
+func TestUnregisterDevice_ByInstallationID(t *testing.T) {
+	svc, sqlStorage, _ := setupTestService(t)
+	ctx := context.Background()
+
+	for _, fid := range []string{"fid-a", "fid-b"} {
+		device := &models.UserDevice{
+			UserId:           "user-" + fid,
+			InstallationId:   fid,
+			Platform:         models.DevicePlatform_DEVICE_PLATFORM_ANDROID,
+			CreatedAtUnixSec: 1000,
+		}
+		if _, err := sqlStorage.Insert(ctx, device); err != nil {
+			t.Fatalf("Failed to insert device: %v", err)
+		}
+	}
+
+	if err := svc.UnregisterDevice(ctx, Target{InstallationID: "fid-a"}); err != nil {
+		t.Fatalf("Failed to unregister device: %v", err)
+	}
+
+	for user, want := range map[string]int{"user-fid-a": 0, "user-fid-b": 1} {
+		devices, err := svc.getUserDevices(ctx, user)
+		if err != nil {
+			t.Fatalf("Failed to get devices: %v", err)
+		}
+		if len(devices) != want {
+			t.Errorf("%s: expected %d devices, found %d", user, want, len(devices))
+		}
+	}
+}
+
+// An empty target identifies nothing. It must not fall through to "the
+// registration whose token is empty", which is every token-less row.
+func TestUnregisterDevice_EmptyTargetRemovesNothing(t *testing.T) {
+	svc, sqlStorage, _ := setupTestService(t)
+	ctx := context.Background()
+
+	device := &models.UserDevice{
+		UserId:           "user123",
+		InstallationId:   "fid-a",
+		Platform:         models.DevicePlatform_DEVICE_PLATFORM_ANDROID,
+		CreatedAtUnixSec: 1000,
+	}
+	if _, err := sqlStorage.Insert(ctx, device); err != nil {
+		t.Fatalf("Failed to insert device: %v", err)
+	}
+
+	if err := svc.UnregisterDevice(ctx, Target{}); err != nil {
+		t.Fatalf("Expected no error for an empty target, got: %v", err)
+	}
+
+	devices, err := svc.getUserDevices(ctx, "user123")
+	if err != nil {
+		t.Fatalf("Failed to get devices: %v", err)
+	}
+	if len(devices) != 1 {
+		t.Errorf("Expected the device to remain, found %d devices", len(devices))
+	}
+}
+
+// When the provider reports a dead registration, the row that failed is the
+// one removed — including when it has no token, and without touching another
+// token-less row.
+func TestNotifyUser_InvalidRegistration_RemovesOnlyThatTokenlessDevice(t *testing.T) {
+	svc, sqlStorage, provider := setupTestService(t)
+	ctx := context.Background()
+
+	for _, user := range []string{"user-dead", "user-live"} {
+		device := &models.UserDevice{
+			UserId:           user,
+			InstallationId:   "fid-" + user,
+			Platform:         models.DevicePlatform_DEVICE_PLATFORM_ANDROID,
+			CreatedAtUnixSec: 1000,
+		}
+		if _, err := sqlStorage.Insert(ctx, device); err != nil {
+			t.Fatalf("Failed to insert device: %v", err)
+		}
+	}
+
+	provider.shouldError = true
+	provider.errorType = ErrInvalidToken
+
+	notification := &models.Notification{Title: "Test", Body: "Test"}
+	if err := svc.NotifyUser(ctx, "user-dead", notification); err != nil {
+		t.Errorf("Expected nil error when the only failure is a cleanup, got: %v", err)
+	}
+
+	for user, want := range map[string]int{"user-dead": 0, "user-live": 1} {
+		devices, err := svc.getUserDevices(ctx, user)
+		if err != nil {
+			t.Fatalf("Failed to get devices: %v", err)
+		}
+		if len(devices) != want {
+			t.Errorf("%s: expected %d devices, found %d", user, want, len(devices))
+		}
 	}
 }
 
@@ -430,7 +531,7 @@ func TestUnregisterDevice_ConcurrentRace(t *testing.T) {
 	errs := make(chan error, concurrency)
 	for range concurrency {
 		go func() {
-			errs <- svc.UnregisterDevice(ctx, "race_token")
+			errs <- svc.UnregisterDevice(ctx, Target{DeviceToken: "race_token"})
 		}()
 	}
 

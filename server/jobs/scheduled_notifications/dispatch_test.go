@@ -12,6 +12,7 @@ import (
 
 	"go.ripls.org/ripls/server/clock"
 	"go.ripls.org/ripls/server/gen/ripls/models"
+	"go.ripls.org/ripls/server/notifications"
 	"go.ripls.org/ripls/server/storage"
 )
 
@@ -101,7 +102,7 @@ func (f *fakeNotifService) NotifyUser(_ context.Context, userID string, n *model
 }
 
 func (f *fakeNotifService) HasDevices(_ context.Context, _ string) bool { return true }
-func (f *fakeNotifService) UnregisterDevice(_ context.Context, _ string) error {
+func (f *fakeNotifService) UnregisterDevice(_ context.Context, _ notifications.Target) error {
 	return nil
 }
 

@@ -12,7 +12,8 @@ message UserDevice {
   // The user who owns this device
   string user_id = 2;
 
-  // Platform-specific push token (FCM token, APNs token, etc.)
+  // Push registration token. Empty for registrations made by clients that
+  // identify themselves by installation_id alone.
   string device_token = 3;
 
   // Platform of this device
@@ -24,10 +25,10 @@ message UserDevice {
   // Last time we successfully sent a notification to this device
   int64 last_used_unix_sec = 6;
 
-  // Firebase installation ID for this app instance, when the client reported
-  // one. Empty for registrations made before the client started sending it,
-  // and for platforms where it is unavailable — the FCM provider falls back
-  // to device_token in that case.
+  // Firebase installation ID for this app instance. Empty only for
+  // registrations made before the client started sending it; the push
+  // provider falls back to device_token for those. A row always has at least
+  // one of the two.
   string installation_id = 7;
 }
 
