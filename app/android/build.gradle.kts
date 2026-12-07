@@ -73,7 +73,7 @@ subprojects {
     // directly in that case.
     val overrideCompileSdk = {
         extensions.findByType<com.android.build.gradle.LibraryExtension>()?.apply {
-            compileSdk = 36
+            compileSdk = 37
         }
         Unit
     }

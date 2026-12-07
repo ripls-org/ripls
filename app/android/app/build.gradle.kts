@@ -63,7 +63,12 @@ configurations.all {
 
 android {
     namespace = "org.ripls.app"
-    compileSdk = flutter.compileSdkVersion
+    // At least 37: flutter_local_notifications 23 and flutter_secure_storage
+    // bring in androidx.core 1.19, which refuses to build into an app compiled
+    // against anything older, and Flutter 3.50 still defaults to 36. Flutter's
+    // value takes over again once it passes this one. The plugin override in
+    // ../build.gradle.kts has to match.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     // AGP 9 disables the resValues build feature by default. The debug, release,
