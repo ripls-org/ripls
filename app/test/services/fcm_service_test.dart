@@ -8,28 +8,32 @@ import 'package:ripls/core/utils/rpc_utils.dart';
 import 'package:ripls/data/gen/ripls/api/device_service.pb.dart';
 import 'package:ripls/services/fcm_service.dart';
 
-/// Fake FirebaseMessaging that stubs getInitialMessage() and getToken().
+/// Fake FirebaseMessaging that stubs getInitialMessage() and register().
 ///
 /// Uses Fake instead of Mock to avoid Mockito's stub cascade issues with
 /// FirebaseMessaging's non-nullable Future return types. Only the methods
 /// actually called by [FCMService.checkForMissedNotification] and
-/// [FCMService.registerDeviceTokenForTest] are overridden.
+/// [FCMService.registerDeviceTokenForTest] are overridden. Anything else —
+/// the deprecated getToken() included — throws, so a regression onto it
+/// fails the test.
 class FakeFirebaseMessaging extends Fake implements FirebaseMessaging {
   /// Handler that produces the initial message. Set per-test.
   Future<RemoteMessage?> Function() getInitialMessageHandler =
       () => Future.value();
 
-  /// Token to return from [getToken]. Set per-test.
-  String? tokenToReturn;
+  /// How many times [register] has been called.
+  int registerCalls = 0;
 
   @override
   Future<RemoteMessage?> getInitialMessage() => getInitialMessageHandler();
 
   @override
-  Future<String?> getToken({
-    String? serviceWorkerScriptPath,
+  Future<void> register({
     String? vapidKey,
-  }) async => tokenToReturn;
+    String? serviceWorkerScriptPath,
+  }) async {
+    registerCalls++;
+  }
 }
 
 /// Minimal stub transport — FCMService only uses it for device token
@@ -44,6 +48,9 @@ class _StubTransport extends Fake implements connect.Transport {}
 class _FakeFcmDeviceRegistrar extends Fake implements FcmDeviceRegistrar {
   final List<Object> _registerQueue;
 
+  /// Every request received, in order, including ones answered with an error.
+  final List<RegisterDeviceTokenRequest> requests = [];
+
   _FakeFcmDeviceRegistrar({required List<Object> registerQueue})
       : _registerQueue = List.of(registerQueue);
 
@@ -52,6 +59,7 @@ class _FakeFcmDeviceRegistrar extends Fake implements FcmDeviceRegistrar {
     RegisterDeviceTokenRequest request, {
     connect.Headers? headers,
   }) async {
+    requests.add(request);
     if (_registerQueue.isEmpty) {
       throw StateError(
         '_FakeFcmDeviceRegistrar: registerDeviceToken called more times '
@@ -78,12 +86,14 @@ FCMService _createService(
   FakeFirebaseMessaging fakeMessaging, {
   FcmDeviceRegistrar? deviceRegistrar,
   String? Function()? getAccessToken,
+  Future<String> Function()? readInstallationId,
 }) {
   return FCMService(
     transport: _StubTransport(),
     getAccessToken: getAccessToken ?? (() => 'test-token'),
     messaging: fakeMessaging,
     deviceRegistrar: deviceRegistrar,
+    readInstallationId: readInstallationId ?? (() async => 'fid-test'),
   );
 }
 
@@ -316,6 +326,100 @@ void main() {
     });
   });
 
+  group('device registration', () {
+    test('registers with FCM and sends the installation ID alone', () async {
+      final registrar = _FakeFcmDeviceRegistrar(
+        registerQueue: [RegisterDeviceTokenResponse(deviceId: 'device-123')],
+      );
+      final fake = FakeFirebaseMessaging();
+      final service = _createService(
+        fake,
+        deviceRegistrar: registrar,
+        readInstallationId: () async => 'fid-abc',
+      );
+
+      await service.registerDeviceTokenForTest();
+
+      expect(fake.registerCalls, 1);
+      expect(registrar.requests, hasLength(1));
+      expect(registrar.requests.single.installationId, 'fid-abc');
+      expect(registrar.requests.single.deviceToken, isEmpty);
+    });
+
+    test('skips the server when no installation ID can be read', () async {
+      final registrar = _FakeFcmDeviceRegistrar(registerQueue: []);
+      final service = _createService(
+        FakeFirebaseMessaging(),
+        deviceRegistrar: registrar,
+        readInstallationId: () async => throw StateError('no Firebase app'),
+      );
+
+      await service.registerDeviceTokenForTest();
+
+      expect(registrar.requests, isEmpty);
+    });
+
+    test(
+      'a registration event repeating the registered ID sends nothing',
+      () async {
+        final registrar = _FakeFcmDeviceRegistrar(
+          registerQueue: [RegisterDeviceTokenResponse(deviceId: 'device-123')],
+        );
+        final service = _createService(
+          FakeFirebaseMessaging(),
+          deviceRegistrar: registrar,
+          readInstallationId: () async => 'fid-abc',
+        );
+        await service.registerDeviceTokenForTest();
+
+        await service.onRegisteredForTest('fid-abc');
+
+        expect(registrar.requests, hasLength(1));
+      },
+    );
+
+    test('a registration event with a new ID re-registers', () async {
+      final registrar = _FakeFcmDeviceRegistrar(
+        registerQueue: [
+          RegisterDeviceTokenResponse(deviceId: 'device-123'),
+          RegisterDeviceTokenResponse(deviceId: 'device-456'),
+        ],
+      );
+      final service = _createService(
+        FakeFirebaseMessaging(),
+        deviceRegistrar: registrar,
+        readInstallationId: () async => 'fid-abc',
+      );
+      await service.registerDeviceTokenForTest();
+
+      await service.onRegisteredForTest('fid-new');
+
+      expect(registrar.requests.map((r) => r.installationId), [
+        'fid-abc',
+        'fid-new',
+      ]);
+    });
+
+    test('a failed re-registration from an event does not throw', () async {
+      final registrar = _FakeFcmDeviceRegistrar(
+        registerQueue: [
+          connect.ConnectException(
+            connect.Code.unavailable,
+            'server unavailable',
+          ),
+        ],
+      );
+      final service = _createService(
+        FakeFirebaseMessaging(),
+        deviceRegistrar: registrar,
+      );
+
+      await service.onRegisteredForTest('fid-new');
+
+      expect(registrar.requests, hasLength(1));
+    });
+  });
+
   group('registerDeviceToken retry behavior', () {
     late List<LogRecord> logs;
     late StreamSubscription<LogRecord> logSub;
@@ -351,7 +455,6 @@ void main() {
         );
 
         final fake = FakeFirebaseMessaging();
-        fake.tokenToReturn = 'fcm-token-abcdefghij12345';
 
         final service = _createService(
           fake,
@@ -398,7 +501,6 @@ void main() {
         );
 
         final fake = FakeFirebaseMessaging();
-        fake.tokenToReturn = 'fcm-token-abcdefghij12345';
 
         final service = _createService(
           fake,
@@ -442,7 +544,6 @@ void main() {
         );
 
         final fake = FakeFirebaseMessaging();
-        fake.tokenToReturn = 'fcm-token-abcdefghij12345';
 
         final service = _createService(
           fake,

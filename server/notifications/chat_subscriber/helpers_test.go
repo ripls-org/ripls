@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"go.ripls.org/ripls/server/gen/ripls/models"
+	"go.ripls.org/ripls/server/notifications"
 )
 
 // mockNotificationService implements notifications.Service for tests.
@@ -29,7 +30,7 @@ func (m *mockNotificationService) HasDevices(_ context.Context, _ string) bool {
 	return true
 }
 
-func (m *mockNotificationService) UnregisterDevice(_ context.Context, _ string) error {
+func (m *mockNotificationService) UnregisterDevice(_ context.Context, _ notifications.Target) error {
 	return nil
 }
 

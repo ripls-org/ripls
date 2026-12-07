@@ -15,7 +15,12 @@ container that routes by hostname.
   returned 502, until 2026-09-18.)
 - `config/default.conf` — the only nginx config the container loads. Uses a
   regex `server_name` to extract the branch slug from the hostname and serve
-  `/srv/sites/<slug>/`.
+  `/srv/sites/<slug>/`. No workflow deploys it; see
+  [Deploying `default.conf`](#deploying-defaultconf).
+
+The slug is the PR's branch name reduced to `[a-z0-9-]` and cut at 30
+characters (`scripts/staging_previews.js`, which both workflows call so they
+agree on the name).
 
 ## Layout on mimir
 
@@ -72,13 +77,44 @@ rsync deploy endpoint can't reload nginx itself). The watcher runs `nginx -t`
 first, so a half-landed pair of files can only be skipped, never served — the
 container keeps its last-good config and converges on the next poll.
 
+The last-good config exists only in the running nginx's memory. A config that
+keeps failing `nginx -t` therefore has two stages: previews silently stop
+updating (the watcher logs `SKIP … nginx -t failed` to the journal and nothing
+else), and then the next container start — a reboot, an image update — has
+nothing to fall back on and crash-loops, taking every preview down. That
+happened on 2026-12-06, four days after three Renovate branches produced
+48-character hostnames, two more than nginx's default `server_names` hash bucket
+holds. `default.conf` now sets `server_names_hash_bucket_size 128`, which has to
+grow with the slug limit if that is ever raised.
+
+## Deploying `default.conf`
+
+`default.conf` changes rarely and is copied by hand; the workflows only ever
+write the per-branch files and `locations.include`. After merging a change:
+
+```sh
+rsync -av infra/staging-web/config/default.conf \
+  root@mimir:/srv/sites/type2fun_static_web_staging/config/default.conf
+ssh root@mimir journalctl -u ripls-nginx-reload -n 5
+```
+
+The watcher reloads nginx within 15 seconds; the journal line says `reloaded`,
+or `SKIP` if the new config does not pass `nginx -t`.
+
 ## Workflows
 
 - `.github/workflows/deploy_staging_website.yaml` — on every PR push that
   touches `website/`: rsyncs `website/content/` into `sites/<slug>/`, and writes
   `config/locations-<slug>.include` + `config/site-<slug>.conf`.
-- `.github/workflows/cleanup_staging_website.yaml` — removes all three when the
-  PR closes. Order matters: the server block goes first, since an `include`
+- `.github/workflows/cleanup_staging_website.yaml` — on every PR close, and
+  nightly: lists what is deployed, lists the open PRs, and removes all three
+  pieces of every preview whose slug no open PR has. It reconciles rather than
+  deleting "the closed PR's preview" so that a close event that never ran, or
+  failed, is made up for by the next run instead of leaking the preview for
+  good. It has no `paths:` filter for the same reason: a PR that does not touch
+  `website/` can still have a preview (the forge matches the deploy's filter
+  against more than the PR's own diff when its branch is behind main). Order
+  matters when removing: the server block goes first, since an `include`
   pointing at a deleted file fails `nginx -t` and would freeze the whole staging
   container on its last-good config.
 - `.github/workflows/publish_website.yaml` — on merges to main, also refreshes

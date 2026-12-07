@@ -63,6 +63,11 @@ class FCMService {
   final RpcErrorHandler _errorHandler;
   final Future<void> Function()? _onUnauthenticated;
   final FcmDeviceRegistrar _deviceRegistrar;
+  final Future<String> Function() _readInstallationId;
+
+  /// The installation ID the server last accepted from this instance, so a
+  /// registration event that repeats it does not trigger a second RPC.
+  String? _lastRegisteredInstallationId;
 
   /// Callback for when a notification is received in the foreground
   Function(RemoteMessage)? onForegroundMessage;
@@ -112,7 +117,11 @@ class FCMService {
     void Function(AnalyticsEvent event)? logAnalyticsEvent,
     // Injects a pre-built registrar in tests; production code omits this.
     @visibleForTesting FcmDeviceRegistrar? deviceRegistrar,
+    // Supplies the installation ID in tests, which have no Firebase app to
+    // read it from; production code omits this.
+    @visibleForTesting Future<String> Function()? readInstallationId,
   }) : _getAccessToken = getAccessToken,
+       _readInstallationId = readInstallationId ?? _firebaseInstallationId,
        _errorHandler = errorHandler ?? RpcErrorHandler(),
        _logAnalyticsEvent = logAnalyticsEvent,
        _onUnauthenticated = onUnauthenticated,
@@ -163,14 +172,12 @@ class FCMService {
       // Device token registration makes a network call that can fail.
       // Wrap independently so message handlers remain functional.
       try {
+        // Subscribe before registering so a registration event is never
+        // missed. The stream replaces the old token-refresh one: it fires
+        // when this app instance is (re-)registered with FCM, carrying the
+        // installation ID the server addresses pushes to.
+        _messaging.onRegistered.listen(_onRegistered);
         await _registerDeviceToken();
-        // firebase_messaging 17 deprecates onTokenRefresh/getToken in favour of
-        // register()/onRegistered, which yield the Firebase Installation ID
-        // rather than the FCM registration token the server's device_token
-        // field holds today. Switching changes that contract, so keep the
-        // token path until the server side is decided.
-        // ignore: deprecated_member_use
-        _messaging.onTokenRefresh.listen(_onTokenRefresh);
       } catch (e) {
         _log.error(
           'Device token registration failed after retry '
@@ -266,26 +273,31 @@ class FCMService {
   /// triggers a token refresh and retry rather than a SEVERE log. SEVERE is
   /// only emitted by the caller ([initialize]) after the retry also fails.
   Future<void> _registerDeviceToken() async {
-    // See the note in [initialize]: the FCM token is still what the server
-    // stores in device_token, so the deprecated getToken() stays for now.
-    // ignore: deprecated_member_use
-    final token = await _messaging.getToken();
-    if (token == null) {
-      _log.warning('Failed to get device token');
+    // Register this app instance with FCM, then tell the server which
+    // installation to address. The installation ID is read directly rather
+    // than awaited from [FirebaseMessaging.onRegistered] so this call has a
+    // definite outcome for the caller's retry and error handling; the stream
+    // listener covers later re-registrations.
+    await _messaging.register();
+    final installationId = await _installationId();
+    if (installationId.isEmpty) {
+      _log.warning('No Firebase installation ID; device not registered');
       return;
     }
+    await _registerInstallation(installationId);
+  }
 
-    _log.info('Got device token: ${token.substring(0, 20)}...');
-
+  /// Registers [installationId] with the server as this device's push
+  /// address.
+  Future<void> _registerInstallation(String installationId) async {
     // Determine platform
     final platform = Platform.isIOS
         ? DevicePlatform.DEVICE_PLATFORM_IOS
         : DevicePlatform.DEVICE_PLATFORM_ANDROID;
 
     final request = RegisterDeviceTokenRequest(
-      deviceToken: token,
       platform: platform,
-      installationId: await _installationId(),
+      installationId: installationId,
     );
 
     final response = await RpcUtils.executeRpc(
@@ -297,38 +309,60 @@ class FCMService {
       onUnauthenticated: _onUnauthenticated,
       operationName: 'RegisterDeviceToken',
     );
+    _lastRegisteredInstallationId = installationId;
     _log.info('Device registered with ID: ${response.deviceId}');
   }
 
   /// The Firebase installation ID for this app instance, or an empty string
   /// when it cannot be read.
   ///
-  /// FCM deprecated addressing a push by registration token in favour of the
-  /// installation ID, but the two are different identifiers — the server sends
-  /// to whichever it has and falls back to the token (#3043). So a failure
-  /// here is not fatal: it costs nothing except staying on the deprecated
-  /// path, which is exactly where every already-registered device is.
+  /// The installation ID is the only push address the client reports: FCM
+  /// deprecated the registration token in its favour, and the server sends to
+  /// the installation ID. Without one there is nothing to register, so the
+  /// caller skips registration and the next launch tries again.
   Future<String> _installationId() async {
     try {
-      return await FirebaseInstallations.instance.getId();
+      return await _readInstallationId();
     } on Object catch (e) {
       _log.warning('Failed to read Firebase installation ID: $e');
       return '';
     }
   }
 
+  static Future<String> _firebaseInstallationId() =>
+      FirebaseInstallations.instance.getId();
+
   /// Registers the device token with the server.
   ///
   /// Exposed for unit tests that need to exercise the retry behavior without a
   /// full Firebase environment. Production code reaches this path via
-  /// [initialize] and [_onTokenRefresh].
+  /// [initialize].
   @visibleForTesting
   Future<void> registerDeviceTokenForTest() => _registerDeviceToken();
 
-  /// Handle token refresh
-  Future<void> _onTokenRefresh(String token) async {
-    _log.info('Token refreshed: ${token.substring(0, 20)}...');
-    await _registerDeviceToken();
+  /// Delivers a registration event as [FirebaseMessaging.onRegistered] would.
+  @visibleForTesting
+  Future<void> onRegisteredForTest(String installationId) =>
+      _onRegistered(installationId);
+
+  /// Handles an FCM registration event.
+  ///
+  /// [FirebaseMessaging.register] also raises one for the registration
+  /// [_registerDeviceToken] has just reported, so an installation ID the
+  /// server already has is skipped. Runs from a stream listener with no
+  /// caller to report to, so failures are logged, not thrown: the next launch
+  /// registers again.
+  Future<void> _onRegistered(String installationId) async {
+    if (installationId.isEmpty ||
+        installationId == _lastRegisteredInstallationId) {
+      return;
+    }
+    _log.info('FCM registration changed; updating server');
+    try {
+      await _registerInstallation(installationId);
+    } on Object catch (e) {
+      _log.warning('Failed to register new installation ID: $e');
+    }
   }
 
   /// Set up message handlers for different app states
