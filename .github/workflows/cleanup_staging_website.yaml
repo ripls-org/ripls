@@ -1,37 +1,56 @@
 name: Cleanup Staging Website
 
+# Removes every staging preview that no open pull request owns.
+#
+# It compares what is on the staging host with the open pull requests and
+# deletes the difference, rather than deleting "the preview of the pull request
+# that just closed". The second design leaks: it depends on one event arriving,
+# passing its filters and succeeding, and nothing ever looks again. It ran
+# behind the same `paths:` filter as the deploy, but the forge evaluates that
+# filter per event, and the two events disagreed: Renovate pull requests that
+# only touched go.mod or versions.env matched it on a push made while their
+# branch was behind a website change on main, got a preview, and did not match
+# it when they closed. Three previews were left that way on 2026-12-02, next to
+# four from June and July, from before the move to this forge.
+#
+# So: no `paths:` filter, since whether a pull request has a preview is a fact
+# about the host, not about its diff; and a nightly run, which removes whatever
+# a missed or failed close run left behind.
+
 on:
   pull_request:
     types: [closed]
-    paths:
-      - "website/**"
-      - ".github/actions/deploy-website/**"
-      - ".github/workflows/deploy_staging_website.yaml"
+  schedule:
+    - cron: "40 9 * * *"
+  workflow_dispatch:
+
+# One sweep at a time. A queued one is still worth running: it looks at the
+# host afresh.
+concurrency:
+  group: staging-website-cleanup
+  cancel-in-progress: false
 
 jobs:
   cleanup:
     # Same gate as deploy_staging_website.yaml: a fork's PR never got a
-    # staging site, and its code must not run with the deploy key.
-    if: vars.INSTANCE_PIPELINES == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    # staging site, and its workflow must not run with the deploy key.
+    if: >-
+      vars.INSTANCE_PIPELINES == 'true' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: self-hosted-linux
+    timeout-minutes: 10
 
     steps:
-      - name: Compute branch slug
-        id: slug
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          slug=$(printf '%s' "$HEAD_REF" \
-            | tr '[:upper:]' '[:lower:]' \
-            | tr -c 'a-z0-9-' '-' \
-            | sed -E 's/-+/-/g; s/^-+|-+$//g' \
-            | cut -c1-30 \
-            | sed -E 's/-+$//')
-          if [ -z "$slug" ]; then
-            slug="pr-${PR_NUMBER}"
-          fi
-          echo "slug=$slug" >> "$GITHUB_OUTPUT"
+      # main's scripts, not the closed pull request's: what gets deleted should
+      # not depend on which branch happened to close.
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts
+            .github/scripts
 
       - name: Setup SSH
         run: |
@@ -39,24 +58,19 @@ jobs:
           cat > ~/.ssh/deploy_key <<< "${{ secrets.WEB_PUBLISH_SSH_PRIVATE_KEY }}"
           chmod 600 ~/.ssh/deploy_key
 
-      # Remove the branch's content and the two routing files the deploy
-      # generated for it (config/site-<slug>.conf and its
-      # config/locations-<slug>.include). Leaving the server block behind would
-      # keep <slug>.staging.ripls.org resolving to a root that no longer
-      # exists, and an include pointing at a deleted file fails `nginx -t` —
-      # which would freeze the whole staging container on its last-good config.
-      - name: Remove staging directory and routing
+      - name: Remove previews that no open pull request owns
+        id: sweep
         env:
-          SLUG: ${{ steps.slug.outputs.slug }}
+          GH_TOKEN: ${{ github.token }}
+          # Empty on a scheduled or manual run.
+          CLOSED_PR: ${{ github.event.pull_request.number }}
+          CLOSED_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           # Secrets first, so the forge masks the endpoint in the log.
           DEST: ${{ secrets.WEB_DEPLOY_SSH || vars.WEB_DEPLOY_SSH }}
           PORT: ${{ secrets.WEB_DEPLOY_PORT || vars.WEB_DEPLOY_PORT }}
           ROOT: ${{ secrets.WEB_DEPLOY_ROOT || vars.WEB_DEPLOY_ROOT }}
         run: |
-          if [ -z "$SLUG" ] || [[ ! "$SLUG" =~ ^[a-z0-9-]+$ ]]; then
-            echo "Refusing to delete with unsafe slug: '$SLUG'" >&2
-            exit 1
-          fi
+          set -euo pipefail
           # Same check as the deploy-website action: an empty root would aim
           # the rm -rf below at the remote filesystem root.
           if [ -z "$DEST" ] || [ -z "$PORT" ] || [[ ! "$ROOT" =~ ^/[^/].* ]]; then
@@ -64,21 +78,59 @@ jobs:
             exit 1
           fi
           staging="${ROOT%/}/staging"
-          # Server block first: while it is gone the include is merely unused,
-          # whereas the reverse order leaves a window where nginx -t fails.
-          ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=no \
-              "$DEST" \
-              "rm -f -- '$staging/config/site-$SLUG.conf' && \
-               rm -f -- '$staging/config/locations-$SLUG.include' && \
-               rm -rf -- '$staging/sites/$SLUG'"
+          remote() {
+            # -n: ssh must not swallow the loop's input below.
+            ssh -n -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=no "$DEST" "$@"
+          }
 
-      # Only for the comment script below; nothing else here reads the repo.
-      - name: Checkout the comment script
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/scripts
+          # The host first, the pull requests second. A pull request opened in
+          # between has nothing in the listing to delete; in the other order
+          # its fresh preview would be listed, unowned, and removed.
+          remote "ls -1 '$staging/sites'" > "$RUNNER_TEMP/sites.txt"
+          remote "ls -1 '$staging/config'" > "$RUNNER_TEMP/config.txt"
+          # A failed or partial list must stop the run, since every preview
+          # missing from it is deleted. forge exits non-zero on an API error and
+          # pages through everything below the limit.
+          scripts/forge pr list --state open --limit 100000 \
+            --json number,headRefName > "$RUNNER_TEMP/pulls.json"
+
+          args=(--sites "$RUNNER_TEMP/sites.txt" --config "$RUNNER_TEMP/config.txt" --pulls "$RUNNER_TEMP/pulls.json")
+          if [ -n "$CLOSED_PR" ]; then
+            # The list can still show the pull request whose close started
+            # this run; it is closed.
+            args+=(--closed-pr "$CLOSED_PR")
+          fi
+          node scripts/staging_previews.js orphans "${args[@]}" > "$RUNNER_TEMP/orphans.txt"
+
+          while IFS= read -r slug; do
+            # staging_previews.js only prints names of this form; re-assert it
+            # here, next to the rm -rf it protects.
+            if [[ ! "$slug" =~ ^[a-z0-9-]+$ ]]; then
+              echo "::error::Refusing to delete with unsafe slug: '$slug'"
+              exit 1
+            fi
+            # Server block first: while it is gone the include is merely
+            # unused, whereas the reverse order leaves a window where an
+            # include points at a deleted file and `nginx -t` fails — which
+            # freezes the whole staging container on its last-good config.
+            remote "rm -f -- '$staging/config/site-$slug.conf' && \
+                    rm -f -- '$staging/config/locations-$slug.include' && \
+                    rm -rf -- '$staging/sites/$slug'"
+            echo "Removed $slug"
+          done < "$RUNNER_TEMP/orphans.txt"
+          echo "Removed $(wc -l < "$RUNNER_TEMP/orphans.txt" | tr -d ' ') preview(s)."
+
+          # Most pull requests never had a preview, and one whose slug another
+          # open pull request shares keeps it; only say "removed" if it was.
+          if [ -n "$CLOSED_PR" ]; then
+            own=$(node scripts/staging_previews.js slug "$CLOSED_HEAD_REF" "$CLOSED_PR")
+            if grep -qxF -- "$own" "$RUNNER_TEMP/orphans.txt"; then
+              echo "removed_own=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
 
       - name: Update PR comment
+        if: steps.sweep.outputs.removed_own == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
