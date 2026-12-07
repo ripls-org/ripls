@@ -24,7 +24,7 @@
 # safe to share and Gradle's home is not.
 
 x-runner-common: &runner-common
-  image: code.forgejo.org/forgejo/runner:13.2.1
+  image: code.forgejo.org/forgejo/runner:13.3.0
   restart: unless-stopped
   # The daemon only polls and relays logs. The job containers it starts carry
   # the real budget (config.template.yaml → container.options).
@@ -87,7 +87,7 @@ services:
   # no owner. This is not one of the runners: setup.sh finds those by the
   # name forgejo-runner-<number>.
   lock-sweeper:
-    image: code.forgejo.org/forgejo/runner:13.2.1
+    image: code.forgejo.org/forgejo/runner:13.3.0
     container_name: forgejo-runner-lock-sweeper
     restart: unless-stopped
     cpus: 0.1
