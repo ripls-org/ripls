@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ripls 0.33.3 Release Notes - Ripls</title>
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/shared.css">
+    <link rel="stylesheet" href="../css/privacy-policy.css">
+</head>
+<body>
+    <header>
+        <img src="../assets/logo.png" alt="Ripls Logo" class="logo-image">
+        <div class="logo-text">ripls</div>
+    </header>
+
+    <section class="content-section">
+        <div class="content-wrapper">
+<h1 id="release-0.33.3">Release 0.33.3</h1>
+            <p class="release-date">December 7, 2026</p>
+<p>A maintenance release. The app registers for push notifications the
+way Firebase now recommends, and its notification and build libraries
+are current.</p>
+<h2 id="bug-fixes">Bug Fixes</h2>
+<ul>
+<li><p><strong>Push Registration by Installation ID</strong>: The app
+registered for push notifications with a Firebase registration token,
+through calls Firebase has deprecated. It now registers with the
+Firebase installation ID alone, and the server accepts, finds and
+removes a registration by that ID. Phones on an older version keep
+working: their token registrations are unchanged, and an upgraded app
+keeps the registration it already had (#46, #57)</p></li>
+<li><p><strong>Dead Registrations Are Removed One at a Time</strong>:
+When a push failed because the app had been uninstalled, the server
+looked the registration up again before deleting it. It now deletes
+exactly the registration that failed (#57)</p></li>
+</ul>
+<h2 id="under-the-hood">Under the Hood</h2>
+<ul>
+<li><p><strong>Current Notification Library</strong>:
+<code>flutter_local_notifications</code> moved to version 23, and the
+Android app now compiles against Android API 37, which that library
+requires. The Android versions the app runs on are unchanged
+(#85)</p></li>
+<li><p><strong>Toolchain</strong>: Flutter 3.50.2, Kotlin 2.5.0 and
+fastlane 2.242.0, and the CI runners’ pinned Forgejo runner version is
+13.3.0 (#70, #71, #72, #91, #96)</p></li>
+<li><p><strong>Yearly iOS Certificate Renewal</strong>: The iOS signing
+certificate and profile live in a private repository on the project’s
+own forge, and a manually started workflow replaces the certificate when
+it expires. 0.33.2’s iOS build was held up by exactly that (#87,
+#88)</p></li>
+<li><p><strong>Staging Website Previews</strong>: A pull request with a
+long branch name no longer breaks its website preview, and previews of
+closed pull requests are all removed (#97)</p></li>
+<li><p><strong>Dependency Updates</strong>: Seven further routine
+dependency updates.</p></li>
+</ul>
+            <h2>Previous Releases</h2>
+            <ul>
+                <li><a href="0.33.2.html">0.33.2</a> &mdash; December 1,
+2026</li>
+                <li><a href="0.33.1.html">0.33.1</a> &mdash; November
+14, 2026</li>
+                <li><a href="0.33.0.html">0.33.0</a> &mdash; October 23,
+2026</li>
+                <li><a href="0.32.0.html">0.32.0</a> &mdash; September
+19, 2026</li>
+                <li><a href="0.31.0.html">0.31.0</a> &mdash; August 16,
+2026</li>
+            </ul>
+        </div>
+    </section>
+
+    <footer>
+        <p><a href="/">Back to Home</a></p>
+        <p>&copy; 2025 Type2Fun Foundation, PBC</p>
+    </footer>
+</body>
+</html>

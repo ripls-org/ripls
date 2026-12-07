@@ -1,0 +1,22 @@
+Release 0.33.3
+
+
+A maintenance release. The app registers for push notifications the way Firebase now recommends, and its notification and build libraries are current.
+
+Bug Fixes
+
+- Push Registration by Installation ID: The app registered for push notifications with a Firebase registration token, through calls Firebase has deprecated. It now registers with the Firebase installation ID alone, and the server accepts, finds and removes a registration by that ID. Phones on an older version keep working: their token registrations are unchanged, and an upgraded app keeps the registration it already had (#46, #57)
+
+- Dead Registrations Are Removed One at a Time: When a push failed because the app had been uninstalled, the server looked the registration up again before deleting it. It now deletes exactly the registration that failed (#57)
+
+Under the Hood
+
+- Current Notification Library: flutter_local_notifications moved to version 23, and the Android app now compiles against Android API 37, which that library requires. The Android versions the app runs on are unchanged (#85)
+
+- Toolchain: Flutter 3.50.2, Kotlin 2.5.0 and fastlane 2.242.0, and the CI runners’ pinned Forgejo runner version is 13.3.0 (#70, #71, #72, #91, #96)
+
+- Yearly iOS Certificate Renewal: The iOS signing certificate and profile live in a private repository on the project’s own forge, and a manually started workflow replaces the certificate when it expires. 0.33.2’s iOS build was held up by exactly that (#87, #88)
+
+- Staging Website Previews: A pull request with a long branch name no longer breaks its website preview, and previews of closed pull requests are all removed (#97)
+
+- Dependency Updates: Seven further routine dependency updates.
