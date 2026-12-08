@@ -8,8 +8,8 @@ context:
   lens: [domain, client, server]
   domain: notifications
 freshness:
-  verified_commit: "5f4eaab27"
-  verified_on: "2026-09-20"
+  verified_commit: "ad71c7d"
+  verified_on: "2026-12-08"
 ---
 # Push Notifications for Real-Time Community Updates
 
@@ -517,7 +517,7 @@ environment; it comes from the key file or the flag.
 
 The FCM service will automatically:
 - Request notification permissions on first launch
-- Register device token with the server (if authenticated)
+- Register the Firebase installation ID with the server (if authenticated)
 - Handle incoming notifications in all app states
 - Display local notifications for foreground messages
 
@@ -688,7 +688,7 @@ flutter logs | grep FCM
 | Issue | Solution |
 |-------|----------|
 | **"Failed to register device token: Unauthenticated"** | Ensure you're logged in. FCM initializes after authentication. |
-| **"No device token"** | iOS: Enable capabilities in Xcode<br>Android: Verify `google-services.json` location<br>Check notification permissions granted |
+| **"No Firebase installation ID; device not registered"** | iOS: Enable capabilities in Xcode<br>Android: Verify `google-services.json` location<br>Check notification permissions granted |
 | **"Notification not received"** | Check server logs for FCM send confirmation<br>Verify device token registered on server<br>Check Firebase console app configuration<br>iOS: Must use real device, not simulator |
 | **"Permission denied"** | Grant notification permission when prompted<br>Reset: Settings → App → Notifications |
 | **"SenderId mismatch"** | App and server are using different Firebase projects<br>**Fix**: Verify `PROJECT_ID` in `GoogleService-Info.plist` matches `project_id` in server's Firebase credentials JSON<br>Download matching credentials from the same Firebase project |
