@@ -2,8 +2,8 @@
 # Doc-context metadata for docs/llms.txt — update when this doc changes.
 # How it works + schema: docs/context_map.md
 context:
-  description: How to drive Claude through GitHub to plan, implement, and iterate on fixes — the claude_*.yaml workflow triggers, stage labels, plan-PR lifecycle, refine/implement/feedback routing, CI auto-fix, conflict resolution, and the doc-freshness ratchet.
-  globs: [.github/workflows/claude_plan_issue.yaml, .github/workflows/claude_refine_plan.yaml, .github/workflows/claude_implement_plan.yaml, .github/workflows/claude_address_pr_feedback.yaml, .github/workflows/claude_fix_ci_failure.yaml, .github/workflows/claude_fix_renovate_ci.yaml, .github/workflows/claude_resolve_conflict.yaml, .github/actions/agent-dispatch/action.yaml]
+  description: How to drive Claude through GitHub to plan, implement, and iterate on fixes — the claude_*.yaml workflow triggers, stage labels, plan-PR lifecycle, refine/implement/feedback routing, CI auto-fix, conflict resolution, automatic PR review, and the doc-freshness ratchet.
+  globs: [.github/workflows/claude_review_pr.yaml, scripts/review_gate.js, .github/workflows/claude_plan_issue.yaml, .github/workflows/claude_refine_plan.yaml, .github/workflows/claude_implement_plan.yaml, .github/workflows/claude_address_pr_feedback.yaml, .github/workflows/claude_fix_ci_failure.yaml, .github/workflows/claude_fix_renovate_ci.yaml, .github/workflows/claude_resolve_conflict.yaml, .github/actions/agent-dispatch/action.yaml]
   triggers: [claude, coding-agent, plan-pr, claude-fix, workflow, github-actions, automation]
   lens: [conventions]
   skills: [issue]
@@ -51,6 +51,7 @@ What that means day to day:
 | any `claude/*` PR | (CI fails) | `claude_fix_ci_failure` | default |
 | Renovate `renovate/*` PR | (CI fails) | `claude_fix_renovate_ci` | default |
 | `claude/*` PRs | (push to main / new PR / hourly) | `claude_resolve_conflict` | default |
+| any non-trivial same-repo PR | (opened / made ready / a person pushes) | `claude_review_pr` | Opus |
 | merged changes touching doc-governed code | (nightly, ~2am US Central) | `refresh_docs` in the agent repo | default |
 
 Self-triggered events are filtered out — Claude can't loop on its own
@@ -343,6 +344,49 @@ A workflow-level concurrency group keyed on PR number serializes
 runs, so back-to-back reviews and comments process in order against
 the same branch.
 
+## Automatic PR review
+
+Every non-trivial pull request from a branch of this repository gets one
+review from Opus, with no `@claude` needed. The agent reads the diff, picks the
+review dimensions it touches (`docs/reviews/*_review_prompt.md`, usually two to
+four of them), and checks the change against each one's "Areas to Review". It
+then:
+
+- **pushes a commit per fix** to the PR branch for findings that are clearly
+  wrong and contained (within the change's own files, no design decision);
+- **posts one comment** listing what it fixed, what it left for a person, and
+  the tests it ran;
+- **sets a `claude-review` commit status.** The status is advisory: it is
+  always `success` and says what was found. Nothing requires it.
+
+Findings are about the change only. Problems that were already in the codebase
+belong to `/ripls-reviews`.
+
+The method is the `ripls-pr-review` skill (`.claude/skills/ripls-pr-review/`),
+read from the PR's base branch. Run `/ripls-pr-review` locally to get the same
+review before pushing.
+
+**When it runs** (`scripts/review_gate.js` decides; its header is the
+reference):
+
+| Event | Reviewed? |
+|---|---|
+| PR opened, or taken out of draft | Yes, once |
+| A person pushes to the PR | Yes, unless that commit was already reviewed |
+| A bot pushes (the review's own fixes, `@claude` feedback, CI fixes) | No |
+| `claude/*` PR gets the `claude-implemented` label | Yes, once |
+| Draft, plan PR, implementation in progress | No |
+| `renovate/*` and `bump-version-*` branches, fork PRs | No |
+| Under 10 changed lines outside docs, lockfiles and generated code | No |
+| Label `skip-review` | No |
+
+If someone pushes while a review is running, that review's fixes are dropped
+(its comment says so) and the new head is reviewed on its own.
+
+To review again, or to review a PR the gate skipped, run the workflow by hand
+(see the manual dispatch table). A manual run ignores the trivial-change and
+once-per-PR checks.
+
 ## CI auto-fix on `claude/*` PRs
 
 If any of these test workflows fails on a `claude/*` PR head:
@@ -434,6 +478,7 @@ All workflows expose `workflow_dispatch` for retries and forced runs:
 | Claude Fix CI Failure | `pr_number` | `failed_run_id` |
 | Claude Fix Renovate CI Failure | `pr_number` | `failed_run_id` |
 | Claude Resolve PR Conflicts | `pr_number` | — |
+| Claude Review PR | `pr_number` | — |
 | Refresh Docs (agent repo) | — | `base` (diff-base ref override) |
 | Cut Release | `bump` (`fix` / `minor` / `major`) | — |
 
@@ -499,6 +544,7 @@ All workflows expose `workflow_dispatch` for retries and forced runs:
 | `.github/workflows/claude_fix_ci_failure.yaml` | Dispatch fix-ci: failed CI on `claude/*` PRs |
 | `.github/workflows/claude_fix_renovate_ci.yaml` | Hold gate + dispatch fix-renovate: failed CI on Renovate PRs |
 | `.github/workflows/claude_resolve_conflict.yaml` | Scan for conflicting `claude/*` PRs + dispatch resolve |
+| `.github/workflows/claude_review_pr.yaml` | Gate (`scripts/review_gate.js`) + dispatch review: Opus reviews a PR and pushes fixes |
 | `.github/actions/agent-dispatch/action.yaml` | Shared mint-token-and-dispatch step |
 
 The agents themselves (prompts, validation, the mode jobs and the nightly

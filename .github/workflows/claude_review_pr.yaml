@@ -1,0 +1,91 @@
+name: Claude Review PR
+
+# Dispatcher for the review agent. The agent reviews one pull request against
+# the review dimensions its diff touches (docs/reviews/, selected the way
+# .claude/skills/ripls-pr-review describes), pushes fixes for the contained
+# findings to the pull request's branch, and comments with what it fixed and
+# what it left for a person. It runs in the private agent repo
+# (vars.AGENT_REPO); this workflow holds no agent secrets.
+#
+# Which pull requests, and when, is decided by scripts/review_gate.js: read its
+# header for the policy (non-trivial, same-repo, once per pull request and
+# again on a person's push). The review is advisory: the agent sets a
+# `claude-review` commit status, and nothing requires it.
+#
+# FORGEJO ONLY. Nothing here is GitHub-specific, but the agent's review mode
+# was written for Forgejo alone, so this does not start on GitHub.
+#
+# The run-name is part of the contract: the agent refuses requests whose
+# caller run isn't named "agent-dispatch review <pr>".
+
+run-name: agent-dispatch review ${{ github.event.pull_request.number || inputs.pr_number }}
+
+on:
+  # pull_request_target, not pull_request: the job needs the dispatch secret,
+  # and this way the workflow and the gate script are the base branch's, never
+  # the pull request's.
+  #
+  # `edited` is how a draft becomes ready on Forgejo (a draft is a "WIP: "
+  # title), and `labeled` is how a claude/* pull request becomes reviewable
+  # (claude-implemented). Both fire for much else; the gate sorts that out.
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, labeled]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number to review (skips the trivial-change and once-per-PR checks)
+        required: true
+        type: string
+
+# One gate at a time per pull request. Not cancel-in-progress: a cancelled run
+# that had already dispatched leaves the agent a caller it then refuses.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    # SAME-REPO ONLY: the agent pushes to the pull request's branch. The gate
+    # and the agent both check again.
+    if: |
+      vars.AGENT_REPO != '' &&
+      github.server_url != 'https://github.com' && (
+        github.event_name == 'workflow_dispatch' ||
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dispatch action and gate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          # `scripts` holds the gate and scripts/forge, which the gate and the
+          # dispatch action both need.
+          sparse-checkout: |
+            .github/actions/agent-dispatch
+            scripts
+          persist-credentials: false
+
+      - name: Decide whether to review
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BOT_LOGINS: ${{ vars.BOT_LOGINS || '[]' }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        # A workflow_dispatch run is a manual one; the gate reads the event name.
+        run: node scripts/review_gate.js --pr "$PR_NUMBER"
+
+      - name: Dispatch to the agent
+        if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/agent-dispatch
+        with:
+          dispatch-token: ${{ secrets.AGENT_DISPATCH_TOKEN }}
+          agent-repo: ${{ vars.AGENT_REPO }}
+          # Not started by a person's comment: a pull request from a branch of
+          # this repository is the trust anchor, and the agent checks a manual
+          # run's actor itself.
+          trust: none
+          mode: review
+          number: ${{ github.event.pull_request.number || inputs.pr_number }}
+          trigger-kind: ${{ github.event_name == 'workflow_dispatch' && 'manual' || '' }}
