@@ -127,17 +127,18 @@ gcloud auth application-default login
 # whose C-API is at least the ORT_API_VERSION vendored by onnxruntime_go, or the
 # embedder fails to initialize with "Error setting ORT API base" and every test
 # that spawns the server hangs to its timeout. versions.env ONNXRUNTIME_VERSION
-# is the version CI and the images use; `npm run check:onnx-tarballs` verifies a
-# candidate publishes the release tarballs those images download.
+# is the version CI and the images use.
 brew install onnxruntime
 
 # If the Homebrew bottle fails to load with a missing libabsl_*.dylib, it was
 # built against a different abseil ABI than the one installed. Point at the
-# official self-contained release tarball instead — ONNXRUNTIME_LIB_PATH is
-# checked before the system paths, so it wins:
-#   curl -LO https://github.com/microsoft/onnxruntime/releases/download/v1.29.0/onnxruntime-osx-arm64-1.29.0.tgz
-#   tar xzf onnxruntime-osx-arm64-1.29.0.tgz
-#   export ONNXRUNTIME_LIB_PATH=$PWD/onnxruntime-osx-arm64-1.29.0/lib/libonnxruntime.dylib
+# self-contained library in Microsoft's NuGet package instead (the same package
+# CI and the images install from; it is a zip, about 180 MB).
+# ONNXRUNTIME_LIB_PATH is checked before the system paths, so it wins:
+#   source versions.env
+#   curl -fLo onnxruntime.nupkg "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$ONNXRUNTIME_VERSION/microsoft.ml.onnxruntime.$ONNXRUNTIME_VERSION.nupkg"
+#   unzip -j onnxruntime.nupkg runtimes/osx-arm64/native/libonnxruntime.dylib -d onnxruntime
+#   export ONNXRUNTIME_LIB_PATH=$PWD/onnxruntime/libonnxruntime.dylib
 
 # Install Git LFS (required to fetch the embedding model file)
 brew install git-lfs

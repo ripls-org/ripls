@@ -106,8 +106,7 @@ non-obvious and was learned the hard way.
   and the review job reads that label.
 - **Blocked/pinned deps** (reasons in [Held-back dependencies](#held-back-dependencies)
   below): `analyzer` `<14` (freezed 4's
-  ceiling), `Microsoft.ML.OnnxRuntime` (NuGet) `<1.33` (a leftover cap from the
-  release-tarball ceiling; see the superseded note under the ONNX section), `java` tracked
+  ceiling), `java` tracked
   major-only (`temurin-<major>-jdk` apt naming),
   `@types/node` `<23` (tracks Node 22 runtime),
   `node` `<25` in `cloud_functions/package.json` and the two Cloud Functions
@@ -551,7 +550,7 @@ type-shaped declarations via `ClassNamePart.typeName`, functions and typedefs vi
 a bare token. Verified behaviour-preserving by diffing the tool's full report
 before and after: byte-identical.
 
-#### Go `onnxruntime_go` — native ORT version coupling (native ORT capped `<1.33`)
+#### Go `onnxruntime_go` — native ORT version coupling
 
 `github.com/yalue/onnxruntime_go` is coupled in lockstep to the native ONNX
 Runtime library: each binding release vendors a fixed `ORT_API_VERSION` that the
@@ -576,32 +575,22 @@ against native ORT **1.32.0** in `Dockerfile` and `versions.env`
 > **(2)** let the fleet roll, **(3)** raise the binding. Step 1 is green on the
 > old fleet *and* the new one, which is what makes it safe to merge first.
 
-> **Superseded in November 2026.** The `microsoft/onnxruntime` repository and
-> its releases disappeared from GitHub, so both images and the `setup-toolchain`
-> action now install the library from Microsoft's NuGet package
-> (`Microsoft.ML.OnnxRuntime`), and Renovate tracks that package. Every NuGet
-> version carries the Linux libraries, so the tarball ceiling described below no
-> longer has a cause, and `npm run check:onnx-tarballs` has nothing to query.
-> The cap, the script and this section are still here pending #79.
+**The native runtime has no version cap.** Both images and the `setup-toolchain`
+action install the library from Microsoft's NuGet package
+(`Microsoft.ML.OnnxRuntime`), and Renovate tracks that package. Every NuGet
+version carries the Linux x64 and arm64 libraries (and the macOS one), so any
+version Renovate proposes is one the images can build.
 
-The remaining ceiling is the *tarball* ceiling, not the API ceiling
-([#2416](https://github.com/Type2Fun-Foundation/ripls/issues/2416)): both images
-download `onnxruntime-linux-<arch>-<v>.tgz` from the GitHub release, and some ONNX
-Runtime patch releases are package-manager-only and publish no tarball. Pinning
-one 404s the image build and the PR sticks red on `Validate Runner Candidate`
-with a wget error (caught live by PR #2370). That is why the cap is expressed
-against tarball availability.
-
-> **Raise the cap from evidence, not prose.** `npm run check:onnx-tarballs`
-> asserts the pinned `ONNXRUNTIME_VERSION` publishes both the x64 and aarch64
-> tarballs; pass a version to vet a candidate before pinning it
-> (`npm run check:onnx-tarballs -- 1.30.0`). It is not in `npm run lint` — it
-> needs the GitHub API, and a lint gate that fails when you are offline or
-> rate-limited is worse than the problem it prevents.
->
-> This cap sat at `<1.22.1` for months after the constraint that justified it had
-> passed: 1.26 through 1.29 all publish both tarballs. A hand-maintained cap whose
-> reason is only prose does not notice when the reason expires.
+> **History.** Until November 2026 the library came from the
+> `microsoft/onnxruntime` GitHub release tarballs, and Renovate held the runtime
+> below a "tarball ceiling" (#2416): some patch releases (1.22.1, 1.22.2) were
+> package-manager-only and published no tarball, so pinning one failed the image
+> build. A script, `check_onnx_tarballs.js`, vetted a candidate version against
+> the release. That repository and its releases then disappeared from GitHub;
+> the move to NuGet removed the cause, and the cap and the script went with it
+> (#79). The cap had also outlived its reason once before, sitting at `<1.22.1`
+> for months after newer releases shipped both tarballs: a hand-maintained cap
+> whose reason is only prose does not notice when the reason expires.
 
 > **Watch-out for `go get -u`:** it will silently pull `onnxruntime_go` past what
 > the pinned native ORT supports. The embedder then fails to initialize
@@ -702,7 +691,7 @@ blocked — but the flat-config migration is still owed (see follow-ups).
 - **`onnxruntime_go` is coupled to the native ONNX Runtime.** A bare `go get -u`
   pulls the binding past the API the shipped `.so` supports and the server's
   embedder fails to init (and every `server/integration_tests` hangs). Renovate
-  caps it `<1.25` and groups it with the native ORT version; bump both together.
+  groups it with the native ORT version; bump both together.
 - **A baked-tool version must be one `runners/Dockerfile` can actually build.**
   The `Validate Runner Candidate` gate (#2395) validates the candidate **image
   build**, so a `versions.env` value the Dockerfile can't realize fails the gate
@@ -715,8 +704,8 @@ blocked — but the flat-config migration is still owed (see follow-ups).
   `temurin-17.0.20+8-jdk`), so every java *patch* bump failed — the annotation now
   carries `extractVersion=^(?<version>\d+)`, collapsing all 17.x.y to `17` (no
   patch PR) while majors (21, 25) still surface for human review and map to real
-  packages; (2) ONNX `1.22.1/1.22.2` have no release tarball, so the cap is
-  `<1.22.1` (above). Pre-#2395 a java patch would have silently broken the runner
+  packages; (2) ONNX `1.22.1/1.22.2` had no release tarball, so the runtime was capped
+  below them until it moved to NuGet (above). Pre-#2395 a java patch would have silently broken the runner
   rebuild *after* merge. **When adding a new `versions.env` annotation, check the
   datasource's version *shape* against how the Dockerfile consumes it** — that
   mismatch, not the version itself, is the recurring failure.
