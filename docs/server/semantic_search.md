@@ -252,10 +252,12 @@ The Docker image bundles the ONNX model and ONNX Runtime:
 
 ```dockerfile
 # Runtime stage uses Debian for glibc compatibility
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
-# Install ONNX Runtime (version pinned via ARG ONNXRUNTIME_VERSION, currently 1.29.0)
-RUN wget "https://github.com/microsoft/onnxruntime/releases/..." && ...
+# Install ONNX Runtime from Microsoft's NuGet package, a zip holding the shared
+# library for each platform (version pinned via ARG ONNXRUNTIME_VERSION, which
+# mirrors versions.env)
+RUN wget "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/..." && unzip ... && ...
 
 # Copy model files
 COPY model_tuning/ripls_embedding.onnx /app/models/
