@@ -21,7 +21,7 @@
     "@connectrpc/connect-web": "2.3.0",
     "@connectrpc/connect-node": "2.3.0",
     "firebase-tools": "15.38.1",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "@types/node": "22.20.8"
   },
