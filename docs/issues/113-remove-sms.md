@@ -17,8 +17,9 @@ These override the phases below where they differ.
   (Phase 1). The count in Phase 0 is no longer needed to choose the order; the
   duplicate-address check still comes before the unique index.
 - **The table and column are dropped in the same release as the code.** The
-  deployment config stops enabling SMS in that change too, so a server that rolls
-  back cannot send texts even with an empty opt-out list.
+  host's config must stop enabling SMS before the change is merged, because
+  merging deploys dev at once and a failed deploy rolls back by itself. Otherwise
+  the old server could send texts with an empty opt-out list.
 - **No export of the opt-out records.** The owner has saved them separately.
 - **The owner approves the new terms page** before it is merged.
 

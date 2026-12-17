@@ -13,8 +13,9 @@ import (
 // copy of the now-reserved proto field 22.
 //
 // It ships in the same release that removes the sending code. A server rolled
-// back to the previous image recreates both empty, but it cannot send texts:
-// the deployment no longer enables the channel.
+// back to the previous image recreates both empty, so PLATFORM_SMS_ENABLED must
+// be gone from the host's config before this image first starts; otherwise the
+// old server could text numbers that had opted out.
 //
 // Idempotent: later runs find neither and change nothing.
 func (s *ProtoSQLStorage) DropSMSOptOutData(ctx context.Context) error {
