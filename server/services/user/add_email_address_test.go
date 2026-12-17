@@ -171,17 +171,15 @@ func TestService_AddEmailAddress(t *testing.T) {
 			t.Fatalf("mint foreign token: %v", err)
 		}
 
-		for name, tc := range map[string]struct {
-			proof string
-			want  connect.Code
-		}{
-			"missing":       {"", connect.CodeInvalidArgument},
-			"garbage":       {"not-a-token", connect.CodeUnauthenticated},
-			"session token": {session, connect.CodeUnauthenticated},
-			"other secret":  {foreign, connect.CodeUnauthenticated},
+		// Never Unauthenticated: the app signs the person out on that code.
+		for name, proof := range map[string]string{
+			"missing":       "",
+			"garbage":       "not-a-token",
+			"session token": session,
+			"other secret":  foreign,
 		} {
-			if _, err := addEmail(ctx, service, tc.proof); connect.CodeOf(err) != tc.want {
-				t.Errorf("%s: code = %v, want %v", name, connect.CodeOf(err), tc.want)
+			if _, err := addEmail(ctx, service, proof); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Errorf("%s: code = %v, want InvalidArgument", name, connect.CodeOf(err))
 			}
 		}
 		if got := storedUser(t, userManager, id).Email; got != "" {

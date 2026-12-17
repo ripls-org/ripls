@@ -57,7 +57,9 @@ func (s *Service) AddEmailAddress(
 	proven, err := s.authTokenConfig.ValidateEmailProofToken(req.Msg.EmailProofToken)
 	if err != nil {
 		logger.WarnContext(ctx, "add_email_rejected", "reason", "email_proof_invalid")
-		return nil, connect.NewError(connect.CodeUnauthenticated,
+		// Not Unauthenticated: the session is fine, and clients sign the person
+		// out on that code.
+		return nil, connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("email verification failed — request a new code"))
 	}
 	email := auth.NormalizeEmail(proven)

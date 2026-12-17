@@ -684,13 +684,15 @@ already attached.
 
 ### Adding an Email Address to an Existing Account
 
+**Client:** `app/lib/presentation/screens/profile/add_email_screen.dart`
 **Server:** `server/services/user/add_email_address.go` (`UserService.AddEmailAddress`)
 
 The inverse of the above, for someone who signed up by phone (#113). It gives
 them a second way to sign in and a way to be reached without the app.
 
-1. The client runs the email-code flow (`RequestEmailCode`, `VerifyEmailCode`)
-   and gets an `email_proof_token`.
+1. From the profile-edit screen, or the dismissible prompt on Home that people
+   without an email see, `EmailAuthScreen.attach` runs the email-code flow
+   (`RequestEmailCode`, `VerifyEmailCode`) and gets an `email_proof_token`.
 2. It calls `UserService.AddEmailAddress` with the token. Like `AddPhoneNumber`,
    the RPC always targets the caller. The address is read from the token, so the
    request can't name a different one.
@@ -700,8 +702,7 @@ them a second way to sign in and a way to be reached without the app.
 
 | Case | Error |
 |---|---|
-| No token | `InvalidArgument` |
-| Bad, expired or wrong kind of token | `Unauthenticated` |
+| No token, or a bad, expired or wrong kind of token | `InvalidArgument`. Not `Unauthenticated`: the session is fine, and the app signs the person out on that code |
 | The address is on another account | `AlreadyExists` |
 | The account already has a different address | `FailedPrecondition` |
 
