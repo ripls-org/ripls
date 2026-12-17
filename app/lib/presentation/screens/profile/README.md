@@ -9,6 +9,7 @@ These screens let the authenticated user view and edit their own profile, manage
 ## Key Files
 
 - **`profile_edit_screen.dart`** — edit display name, bio, and profile photo.
+- **`add_email_screen.dart`** — add an email address to an account that has none (the email-code flow in attach mode).
 - **`profile_settings_screen.dart`** — app-level preferences: language, timezone, notifications, and account actions.
 - **`profile_locations_screen.dart`** — manage the user's saved pickup/dropoff locations.
 - **`manage_memberships_screen.dart`** — list and leave communities the user belongs to.

@@ -255,6 +255,21 @@
   "phoneAuthConsent": "We'll text you a code to verify your number. Msg & data rates may apply.",
   "@phoneAuthConsent": { "description": "Shown directly below the Send Code button on the phone-entry step, above the Terms and Privacy links. The verification code is the only text message the user gets." },
 
+  "addEmailTitle": "Add your email",
+  "@addEmailTitle": { "description": "Title of the screen that adds an email address to the signed-in account." },
+
+  "addEmailSubtitle": "We'll use it to reach you, and you can sign in with it.",
+  "@addEmailSubtitle": { "description": "Explains why to add an email, under the add-email title." },
+
+  "addEmailSuccess": "Email added",
+  "@addEmailSuccess": { "description": "Toast and screen-reader announcement once an email was added to the account." },
+
+  "addEmailTaken": "That email is already on another account. Try a different one.",
+  "@addEmailTaken": { "description": "Error when the email being added belongs to a different account." },
+
+  "addEmailAlreadySet": "Your account already has an email.",
+  "@addEmailAlreadySet": { "description": "Error when the account already has a different email. Changing it is not supported." },
+
   "emailAuthEnterEmail": "Enter your email address",
   "@emailAuthEnterEmail": { "description": "Label for the address field on the first step of email code sign-in." },
 
@@ -853,6 +868,12 @@
 
   "profilePhoneNumber": "Phone number",
   "@profilePhoneNumber": { "description": "Profile-edit row label for the account's phone number, shown above the number itself." },
+
+  "profileAddEmail": "Add email address",
+  "@profileAddEmail": { "description": "Profile-edit row that opens the flow to add an email address, shown when the account has none." },
+
+  "profileEmail": "Email address",
+  "@profileEmail": { "description": "Profile-edit row label for the account's email address, shown above the address itself." },
 
   "profileSettingsTitle": "Settings",
   "@profileSettingsTitle": { "description": "Profile settings screen title" },
@@ -4681,6 +4702,15 @@
     "description": "People count in the People-tab header subtitle",
     "placeholders": { "count": { "type": "int" } }
   },
+
+  "homeAddEmailPrompt": "Add an email so we can reach you",
+  "@homeAddEmailPrompt": { "description": "Home tab prompt for a person whose account has no email address." },
+
+  "homeAddEmailAction": "Add email",
+  "@homeAddEmailAction": { "description": "Button on the Home tab prompt that opens the add-email screen." },
+
+  "homeAddEmailDismiss": "Dismiss",
+  "@homeAddEmailDismiss": { "description": "Accessibility label for the button that hides the Home tab add-email prompt for good." },
 
   "homePulseTitle": "In your communities",
   "@homePulseTitle": { "description": "Header of the Home pulse section showing recent community activity (#2634)" },

@@ -115,6 +115,19 @@ class UserRepository {
     await _cache.invalidate('media_urls:$userId');
   }
 
+  /// Adds a verified email address to the signed-in account and refreshes the
+  /// cached user. Returns the address as stored.
+  Future<String> addEmailAddress({
+    required String userId,
+    required String emailProofToken,
+  }) async {
+    final email = await _service.addEmailAddress(
+      emailProofToken: emailProofToken,
+    );
+    await invalidate(userId);
+    return email;
+  }
+
   /// Gets the preferred timezone for a user.
   ///
   /// Returns the IANA timezone string (e.g., "America/New_York") or null if not set.

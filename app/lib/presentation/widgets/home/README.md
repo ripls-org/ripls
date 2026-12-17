@@ -16,6 +16,8 @@ tab rendered by `screens/portfolio/home_tab_screen.dart` from a single
 - `face_stack.dart` — row of overlapping circular avatars for the people
   behind an aggregated Home row (e.g. the helpers who pitched in on a
   request).
+- `add_email_prompt.dart` — dismissible request for an email, shown to people
+  whose account has none.
 - `home_empty_states.dart` — the new-user hero and the all-caught-up calm
   card.
 - `home_media_thumb.dart` — shared CachedMediaImage thumbnail loader.
