@@ -2,6 +2,7 @@ package transfer
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -571,7 +572,7 @@ func TestGetUserTransferStatus_BatchConversationQuery(t *testing.T) {
 	// Create three extra users who each have a transfer (to simulate multiple non-terminal transfers).
 	const transferCount = 3
 	for i := range transferCount {
-		uid := setupTestUser(t, testStorage, "Requester", "requester@example.com")
+		uid := setupTestUser(t, testStorage, "Requester", fmt.Sprintf("requester-%d@example.com", i))
 		_, err := testStorage.Insert(ctx, &models.CommunityUser{
 			CommunityId: communityID,
 			UserId:      uid,
