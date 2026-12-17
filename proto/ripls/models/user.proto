@@ -108,15 +108,9 @@ message User {
     // in-app control to opt out or re-subscribe.
     bool off_app_email_opted_out = 21;
 
-    // Unix seconds of the last platform SMS that carried the STOP/HELP opt-out
-    // disclosure, or 0 if the user has never been sent one. The keywords are
-    // honored centrally regardless (Twilio Advanced Opt-Out + the persist-only
-    // inbound webhook), so the rendered footer is a copy decision, not a
-    // functional one: it rides the first platform SMS, then re-appears only
-    // ~monthly (see notifications.shouldDiscloseOptOut). Set after a send that
-    // included the disclosure. CTIA asks for the reminder in the opt-in/first
-    // message and "conspicuously and frequently" thereafter, not on every text.
-    int64 sms_optout_disclosed_at_unix_sec = 22;
+    // Field 22 was `int64 sms_optout_disclosed_at_unix_sec`, bookkeeping for
+    // the text-message channel removed in #113.
+    reserved 22;
 
     // Soft deletion metadata.
     optional DeletedMetadata deleted = 20;

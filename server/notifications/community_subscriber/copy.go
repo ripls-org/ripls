@@ -36,7 +36,7 @@ func buildNotification(ctx context.Context, s *storage.ProtoSQLStorage, event *m
 		experienceName = getExperienceName(ctx, s, event.GetExperienceId())
 	}
 	// Resolved once and carried on the payload so off-app renderers (notification_content)
-	// can compose self-contained SMS/email copy without re-querying. Used in the
+	// can compose self-contained email copy without re-querying. Used in the
 	// push title/body only for membership/lifecycle kinds (set into params below).
 	communityName := getCommunityName(ctx, s, event.CommunityId)
 

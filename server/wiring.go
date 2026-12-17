@@ -502,14 +502,8 @@ func wireServices(ctx context.Context, cfg *config.Config, logger *logging.Logge
 	// the /go/ landings. Unset values omit their affordance rather than
 	// pointing at another operator's listing.
 	webService.SetBranding(cfg.Branding)
-	// Verify inbound SMS webhook + delivery-status-callback signatures with the
-	// Twilio auth token when present; without it (dev/local) both accept unsigned
-	// requests.
-	if cfg.TwilioAuthToken != "" {
-		webService.SetSMSAuthToken(cfg.TwilioAuthToken)
-	}
-	// Verify Mailgun delivery-event webhooks. Unlike the SMS callbacks above,
-	// an absent key does NOT mean "accept unsigned" — /email/status rejects
+	// Verify Mailgun delivery-event webhooks. An absent key does NOT mean
+	// "accept unsigned" — /email/status rejects
 	// everything without it, because fabricated delivery events would corrupt
 	// the signal that tells us whether sign-in codes are arriving at all.
 	if cfg.MailgunWebhookSigningKey != "" {

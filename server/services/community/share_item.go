@@ -21,7 +21,7 @@ import (
 )
 
 // maxInviteesPerShare bounds how many people a single ShareItem call may invite.
-// It caps the off-app fan-out (an SMS-pumping / email-abuse surface) per call;
+// It caps the off-app fan-out (an email-abuse surface) per call;
 // hosts inviting larger audiences share the open link instead.
 const maxInviteesPerShare = 50
 

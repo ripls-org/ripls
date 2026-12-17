@@ -1,7 +1,7 @@
 package main
 
 // HTTP surface for the server binary: public web routes (SSR landing pages,
-// SMS webhooks, static assets, health probes), the table-driven registration
+// email webhook, static assets, health probes), the table-driven registration
 // of every authenticated Connect service, dev-only admin/pprof endpoints, and
 // the per-stream middleware chain wrapped around the mux.
 
@@ -92,12 +92,6 @@ func buildHandler(shutdown context.Context, cfg *config.Config, logger *logging.
 	// One-click unsubscribe for off-app notification emails (EMAIL-1). Public
 	// and unauthenticated; authorization is the signed token in the link.
 	mux.Handle("/email/unsubscribe", hostMiddleware(http.HandlerFunc(s.web.HandleEmailUnsubscribe)))
-	mux.Handle("POST /sms/webhook", hostMiddleware(http.HandlerFunc(s.web.HandleSMSWebhook)))
-	// Outbound SMS delivery status callbacks (#2569) — observability-only; the
-	// Messaging Service posts delivery outcomes here. Distinct payload from the
-	// inbound webhook (MessageStatus/ErrorCode, no From/Body); signature-verified
-	// the same way.
-	mux.Handle("POST /sms/status", hostMiddleware(http.HandlerFunc(s.web.HandleSMSStatusCallback)))
 	mux.Handle("POST /email/status", hostMiddleware(http.HandlerFunc(s.web.HandleEmailStatusWebhook)))
 	mux.Handle("/css/", s.web.ServeStaticAssets())
 	mux.Handle("/assets/", s.web.ServeStaticAssets())

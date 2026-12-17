@@ -14,7 +14,7 @@ The defining principle, from `docs/server/l10n.md`:
 
 > The client renders any string the user reads inside the app. The
 > server renders only strings where the server is the terminal
-> emitter — push notifications, emails, SMS.
+> emitter — push notifications and emails.
 
 ## Key files
 

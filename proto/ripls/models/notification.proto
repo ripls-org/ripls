@@ -71,7 +71,7 @@ message CommunityEventPayload {
   optional bool location_changed = 11;
 
   // Human-readable name of the actor who caused the event (e.g. "Sam"). Carried
-  // so off-app renderers (SMS/email) can compose self-contained copy — "Sam is
+  // so off-app (email) renderers can compose self-contained copy — "Sam is
   // attending 'Backyard BBQ'" — instead of reusing the push title/body.
   string actor_name = 12;
 

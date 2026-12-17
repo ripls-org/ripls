@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-
-	"github.com/nyaruka/phonenumbers/v2"
 )
 
 // e164Pattern matches a normalized E.164 number: a leading '+', a non-zero
@@ -50,24 +48,4 @@ func NormalizePhoneE164(raw string) (string, error) {
 		return "", fmt.Errorf("invalid phone number %q", raw)
 	}
 	return e164, nil
-}
-
-// IsDialableE164 reports whether e164 is a real, dialable phone number — not
-// merely E.164-shaped. NormalizePhoneE164 only validates *shape* (a leading '+'
-// and a plausible digit count), so it accepts well-formed-but-fake numbers like
-// the +1 555-xxx-xxxx range (the 555 area code is unassigned in the North
-// American Numbering Plan) or Firebase Phone Auth's fictional test numbers.
-// Those are useful at sign-up (Firebase returns a fixed OTP without touching a
-// real carrier) but must never reach an SMS provider, which rejects them
-// (Twilio error 21211). This consults libphonenumber's validity metadata, which
-// encodes assigned number ranges per region, so it rejects them.
-//
-// e164 should already be normalized E.164 (leading '+'); a parse failure or a
-// number libphonenumber does not consider valid returns false.
-func IsDialableE164(e164 string) bool {
-	num, err := phonenumbers.Parse(e164, "")
-	if err != nil {
-		return false
-	}
-	return phonenumbers.IsValidNumber(num)
 }

@@ -45,25 +45,6 @@ All handlers begin with `logging.LoggerWithContext(ctx).With("operation", ..., "
 - `Warn` — partial fetch failures with graceful degradation (missing hero media → community thumb fallback, missing host user → render with placeholder name).
 - `Error` — storage failures that prevent rendering. The response is a generic 500; raw storage error text never reaches the wire.
 
-## Twilio SMS webhooks (non-HTML)
-
-Two public `POST` endpoints receive Twilio callbacks. Both signature-verify the
-`X-Twilio-Signature` (HMAC-SHA1 via `sms.ValidateSignature`) against
-`https://<hostname><path>` using the Twilio auth token wired by
-`SetSMSAuthToken` (empty token disables verification — dev/local only), reject a
-bad signature with `403` before any side effect, and mask the recipient number
-(`logging.MaskPhone`) — never logging a message body. See
-[`docs/sms_notifications.md`](../../../docs/sms_notifications.md).
-
-- `sms_webhook.go` — `HandleSMSWebhook`, `POST /sms/webhook`. Inbound
-  STOP/HELP/START opt-out sync: persist-only mirror into the `smsoptout` store,
-  acks a bare `<Response/>` (Twilio's opt-out management owns the reply).
-- `sms_status.go` — `HandleSMSStatusCallback`, `POST /sms/status` (#2569).
-  Outbound delivery status callback: observability-only. Logs `MessageStatus`
-  (with the Twilio `ErrorCode` on failure) — ERROR for `failed`/`undelivered`,
-  INFO for `delivered`, DEBUG for intermediate — and acks `204`. No state change;
-  no reply.
-
 ## When to add code here vs. elsewhere
 
 Server-rendered public HTML pages belong here. RPC-based (Connect/gRPC) endpoints belong in the appropriate service sub-package — `server/services/community/share_links.go` for share-link creation/lookup RPCs, future `server/services/community/share_links.go` additions for RSVP wiring (#2050).

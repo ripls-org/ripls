@@ -2,14 +2,12 @@
 //
 // The synchronous send result only tells us Mailgun *accepted* a message, which
 // is not the same as it arriving. Mailgun reports the rest of the lifecycle
-// (delivered / failed / complained) asynchronously to this endpoint. It is the
-// email counterpart of the Twilio status callback in sms_status.go, and it
-// exists for the same reason: deliverability problems — greylisting, bounces,
-// spam complaints, a misconfigured domain — are invisible to the send call.
+// (delivered / failed / complained) asynchronously to this endpoint. It exists
+// because deliverability problems — greylisting, bounces, spam complaints, a
+// misconfigured domain — are invisible to the send call.
 //
-// It matters more for email than it did for SMS. Since #2864 a mailed one-time
-// code is the only way into an email account, so a message that never arrives
-// is a lockout rather than a missed notification.
+// Since #2864 a mailed one-time code is the only way into an email account, so
+// a message that never arrives is a lockout rather than a missed notification.
 //
 // True accepted→delivered latency is computed here without any correlation
 // table: the send stamps its own timestamp into a Mailgun custom variable
@@ -34,9 +32,8 @@ import (
 )
 
 // emailStatusPath is the fixed public path Mailgun's webhooks are configured to
-// POST to. Unlike the Twilio callbacks the signature does not cover the URL, so
-// this constant is only the route — but keeping the shape identical to
-// smsStatusPath keeps the two webhooks recognisably the same thing.
+// POST to. The signature does not cover the URL, so this constant is only the
+// route.
 const emailStatusPath = "/email/status"
 
 // mailgunMaxClockSkew bounds how far in the past a signed request may be.

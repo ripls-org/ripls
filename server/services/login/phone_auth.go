@@ -128,15 +128,6 @@ func (s *Service) PhoneRegister(
 	// identically.
 	provisional.PromoteByPhone(ctx, s.storage, s.bus, user.Id, phoneNumber)
 
-	// Send the one-time opt-in confirmation ("welcome") text to the freshly
-	// verified phone. Best-effort: a failure must never block a successful
-	// registration. Nil in some tests. Beyond confirming the new subscription
-	// to the user, the live send lets a carrier reviewer verify the opt-in flow
-	// end-to-end during RCS/A2P registration.
-	if s.notificationService != nil {
-		_ = s.notificationService.SendPhoneOptInWelcome(ctx, user)
-	}
-
 	logger := logging.LoggerWithContext(ctx)
 	logger.InfoContext(ctx, "user registered",
 		"user_id", user.Id,

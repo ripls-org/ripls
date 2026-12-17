@@ -24,7 +24,7 @@ var splitKinds = map[string]bool{
 // pushExempt are kinds that never become a push, so they have no
 // notif.community_event.* entry and PushCopy is not asserted for them.
 var pushExempt = map[string]bool{
-	"invitation":         true, // cold contact is not yet a user; SMS/email only
+	"invitation":         true, // cold contact is not yet a user; email only
 	"experience_rsvp_no": true, // community_subscriber.ShouldNotify excludes it
 }
 
@@ -70,7 +70,7 @@ func assertWellFormed(t *testing.T, label, out string) {
 		t.Errorf("%s: rendered empty", label)
 		return
 	}
-	for _, bad := range []string{"  ", "{{", "}}", "<no value>", "notif.", "sms.", "email."} {
+	for _, bad := range []string{"  ", "{{", "}}", "<no value>", "notif.", "email."} {
 		if strings.Contains(out, bad) {
 			t.Errorf("%s: contains %q — a name resolved empty or a catalog key is missing:\n%s",
 				label, bad, out)
@@ -86,8 +86,8 @@ func assertWellFormed(t *testing.T, label, out string) {
 // TestCopyNeverRendersBlanks is the #2896 regression gate. Every kind, on every
 // surface, in every locale, rendered from a Content with nothing filled in —
 // which is what a system-generated notification or a missed storage lookup
-// actually produces. Before the stand-ins this emitted "Ripls:  posted an update
-// in " to real phones.
+// actually produces. Before the stand-ins this sent "  posted an update in " to
+// real people.
 func TestCopyNeverRendersBlanks(t *testing.T) {
 	for _, tag := range []language.Tag{language.English, language.Spanish} {
 		loc, err := l10n.NewLocalizer(tag)
@@ -96,13 +96,7 @@ func TestCopyNeverRendersBlanks(t *testing.T) {
 		}
 		ctx := context.Background()
 		for _, kind := range renderKinds() {
-			c := Content{Kind: kind, Mechanism: Platform}
-
-			sms := c.RenderSMS(ctx, loc, "https://example.com/go/abc", true)
-			// The link is the one legitimate source of "//" and of a token that
-			// looks like a key; check the copy around it instead.
-			assertWellFormed(t, tag.String()+"/"+kind+"/sms",
-				strings.ReplaceAll(sms, "https://example.com/go/abc", "LINK"))
+			c := Content{Kind: kind}
 
 			parts := c.RenderEmail(ctx, loc)
 			assertWellFormed(t, tag.String()+"/"+kind+"/email.subject", parts.Subject)
@@ -130,9 +124,6 @@ func TestCopyNeverRendersBlanks(t *testing.T) {
 			{"no names", "", ""},
 		} {
 			c := Content{Kind: "default", ActorName: shape.actor, CommunityName: shape.community}
-			sms := c.RenderSMS(ctx, loc, "https://example.com/go/abc", false)
-			assertWellFormed(t, tag.String()+"/default/"+shape.label+"/sms",
-				strings.ReplaceAll(sms, "https://example.com/go/abc", "LINK"))
 			assertWellFormed(t, tag.String()+"/default/"+shape.label+"/email.subject",
 				c.RenderEmail(ctx, loc).Subject)
 		}

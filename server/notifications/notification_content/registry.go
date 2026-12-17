@@ -7,8 +7,8 @@ import "go.ripls.org/ripls/server/gen/ripls/models"
 // These are not CommunityEventType enum members: no bus event backs them,
 // nothing is persisted under them, and there is no actor.
 //
-// Adding one without a kind in offAppKinds is what shipped #2896: a text message
-// reading "Ripls:  posted an update in ". TestEveryNotificationEventTypeHasCopy
+// Adding one without a kind in offAppKinds is what shipped #2896: a message
+// reading "  posted an update in ". TestEveryNotificationEventTypeHasCopy
 // makes that a build failure instead.
 //
 // Producers, in the same order:

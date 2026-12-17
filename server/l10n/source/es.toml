@@ -537,36 +537,7 @@ other = "También puedes ingresar este código manualmente en la app"
 [web.invite.privacy_policy]
 other = "Política de privacidad"
 
-# --- Copia para SMS (mensajes de texto) ---
-#
-# Los mensajes de texto los renderiza el servidor (límite de renderizado en
-# docs/server/l10n.md). {{.Message}} es el contenido de la notificación ya
-# localizado; {{.Url}} es el enlace /go/{code}. Las palabras clave STOP/HELP
-# son comandos de SMS fijos que reconocen los operadores y se mantienen
-# literales aunque el texto esté traducido.
-#
-# Las respuestas automáticas a STOP/HELP/START entrantes NO están aquí: las
-# envía la gestión de cancelaciones del Messaging Service de Twilio (configurada
-# en la consola de Twilio); nuestro webhook solo persiste y no responde.
-
-# Cuerpo de un mensaje de texto saliente: contenido, enlace y el pie de
-# cancelación obligatorio.
-[sms.notification.body]
-other = "{{.Message}}{{if .Url}} {{.Url}}{{end}}"
-
 # --- Copy de notificaciones fuera de la app (NOTIF-1) ----------------------
-
-[sms.brand_prefix]
-other = "Ripls:"
-
-[sms.optout]
-other = "Responde STOP para cancelar, HELP para ayuda."
-
-# Mensaje único de confirmación de suscripción ("bienvenida"), enviado al
-# suscribirse por primera vez. Es autónomo: incluye su propio aviso STOP/HELP,
-# de frecuencia y de tarifas (el despachador no le agrega sms.optout).
-[sms.welcome.body]
-other = "¡Bienvenido a Ripls! Apoyémonos mutuamente. Recibirás invitaciones a eventos y novedades de la comunidad. Pueden aplicarse tarifas de mensajes y datos. La frecuencia de mensajes varía. Responde HELP para ayuda, STOP para cancelar.{{if .AppURL}}\n\nConéctate en {{.AppURL}}{{end}}"
 
 [notif.offapp.invitation.message]
 other = "{{.ActorName}} te invitó a {{.ExperienceName}}"

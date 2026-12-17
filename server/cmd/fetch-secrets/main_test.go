@@ -108,7 +108,7 @@ func TestParseSpec(t *testing.T) {
 func TestParseArgs(t *testing.T) {
 	cfg, err := parseArgs([]string{
 		"-project=proj", "-dir=/tmp/x", "-timeout=5s",
-		"-optional=twilio-auth-token", "-optional=feedback-signer-key",
+		"-optional=google-maps-api-key-server", "-optional=feedback-signer-key",
 		"jwt-signing-secret", "github-app-private-key=github-app-private-key-base64",
 	}, io.Discard)
 	if err != nil {
@@ -120,7 +120,7 @@ func TestParseArgs(t *testing.T) {
 	want := []secretSpec{
 		{file: "jwt-signing-secret", secret: "jwt-signing-secret"},
 		{file: "github-app-private-key", secret: "github-app-private-key-base64"},
-		{file: "twilio-auth-token", secret: "twilio-auth-token", optional: true},
+		{file: "google-maps-api-key-server", secret: "google-maps-api-key-server", optional: true},
 		{file: "feedback-signer-key", secret: "feedback-signer-key", optional: true},
 	}
 	if fmt.Sprint(cfg.specs) != fmt.Sprint(want) {
@@ -212,14 +212,14 @@ func TestFetchAllOptionalAbsentWritesEmptyFile(t *testing.T) {
 	}
 	for name, resp := range tests {
 		t.Run(name, func(t *testing.T) {
-			f, _, log := newFetcher(t, map[string]fakeResponse{"twilio-auth-token": resp})
+			f, _, log := newFetcher(t, map[string]fakeResponse{"google-maps-api-key-server": resp})
 			dir := t.TempDir()
 
-			err := f.fetchAll(context.Background(), dir, []secretSpec{{file: "twilio-auth-token", secret: "twilio-auth-token", optional: true}})
+			err := f.fetchAll(context.Background(), dir, []secretSpec{{file: "google-maps-api-key-server", secret: "google-maps-api-key-server", optional: true}})
 			if err != nil {
 				t.Fatalf("fetchAll: %v", err)
 			}
-			if got := readFile(t, filepath.Join(dir, "twilio-auth-token")); got != "" {
+			if got := readFile(t, filepath.Join(dir, "google-maps-api-key-server")); got != "" {
 				t.Errorf("file = %q, want empty", got)
 			}
 			if !strings.Contains(log.String(), "feature disabled") {

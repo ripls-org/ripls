@@ -2,7 +2,8 @@
 
 Normalization and validation for **off-app contact handles** — the phone
 numbers (and, by reference, emails) that identify a contact-keyed
-`ProvisionalUser` and that the dispatcher routes to over SMS or email.
+`ProvisionalUser`. Phone numbers are for identity and sign-in only; nothing is
+sent to them.
 
 ## Why this package exists
 
@@ -16,7 +17,7 @@ matter where it enters (item-creation invite, share link, promotion-on-verify).
 
 | File | Purpose |
 |------|---------|
-| `contact.go` | `NormalizePhoneE164` — canonicalize a loosely-formatted number to E.164 (shape validation), or error. `IsDialableE164` — libphonenumber-backed *validity* check that rejects shape-valid-but-fake numbers (Firebase OTP test numbers, +1 555-area-code numbers) before an SMS provider call. |
+| `contact.go` | `NormalizePhoneE164` — canonicalize a loosely-formatted number to E.164 (shape validation), or error. |
 | `doc.go` | Package comment. |
 
 ## When to add code here vs. elsewhere

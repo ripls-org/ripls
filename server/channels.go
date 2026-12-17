@@ -2,7 +2,7 @@ package main
 
 // Notification-delivery channel assembly for the server binary: the email
 // service (Mailgun or mock), the push providers (FCM or noop), and the
-// off-app email/SMS channels that reach recipients without an active app
+// off-app email channel that reaches recipients without an active app
 // device. Consumed by wireServices (wiring.go).
 
 import (
@@ -18,7 +18,6 @@ import (
 	"go.ripls.org/ripls/server/notifications"
 	"go.ripls.org/ripls/server/notifications/fcm"
 	"go.ripls.org/ripls/server/notifications/noop"
-	"go.ripls.org/ripls/server/notifications/sms"
 	"go.ripls.org/ripls/server/storage"
 )
 
@@ -56,7 +55,7 @@ func initializeNotificationProviders(ctx context.Context, providerName string, f
 }
 
 // buildNotificationChannels constructs the email service and the notification
-// service with its optional off-app channels (email fallback, platform SMS).
+// service with its optional off-app email fallback.
 // resolveShareLink is late-bound: the caller assigns it once the community
 // service exists, and the share-link closure reads it only at send time.
 func buildNotificationChannels(ctx context.Context, cfg *config.Config, logger *logging.Logger, firebaseApp *firebase.App, sqlStorage *storage.ProtoSQLStorage, bucketStorage storage.BucketStorage, resolveShareLink *notifications.ShareLinkResolver) (notifications.Service, email.Service, error) {
@@ -108,24 +107,7 @@ func buildNotificationChannels(ctx context.Context, cfg *config.Config, logger *
 		}))
 		logger.Info("off-app email notification channel enabled")
 	}
-	// Platform SMS channel (#2492): when Twilio credentials are present, a
-	// deviceless recipient with a phone handle can be texted. Empty creds leave
-	// the channel unwired; the flag gates whether a wired channel actually sends
-	// (off until A2P registration + counsel sign-off). The same auth token also
-	// verifies inbound STOP/HELP/START webhook signatures (wired in routes.go).
-	if cfg.TwilioAccountSID != "" && cfg.TwilioAuthToken != "" && cfg.TwilioMessagingSID != "" {
-		notificationOpts = append(notificationOpts, notifications.WithSMS(notifications.SMSChannel{
-			Enabled:    cfg.PlatformSMSEnabled,
-			Sender:     sms.NewTwilioSMSSender(cfg.TwilioAccountSID, cfg.TwilioAuthToken, cfg.TwilioMessagingSID),
-			AppBaseURL: "https://" + cfg.InviteLinkHostname,
-		}))
-		if cfg.PlatformSMSEnabled {
-			logger.Info("platform SMS notification channel enabled")
-		} else {
-			logger.Info("platform SMS credentials present but channel flag is off")
-		}
-	}
-	// Off-app notifications (SMS/email) carry a short `/go` share link to the
+	// Off-app notifications carry a short `/go` share link to the
 	// entity they're about, resolved by the community service. That service is
 	// built after this one but depends on it, so the resolver is late-bound
 	// through this closure: the caller assigns *resolveShareLink once the

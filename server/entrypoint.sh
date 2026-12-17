@@ -65,7 +65,6 @@ EOF
   #   mailgun-webhook-signing-key  /email/status rejects every delivery webhook,
   #                                losing delivery metrics (#2862)
   #   google-maps-api-key-server   the Google Maps client is not constructed
-  #   twilio-*                     the SMS channel is never constructed (#2492)
   #   feedback-signer-key          feedback screenshot URLs fall back to
   #                                short-lived signing (#2549)
   #   feedback-forgejo-token       with FEEDBACK_FORGEJO_URL set, feedback
@@ -73,9 +72,6 @@ EOF
   /app/fetch-secrets -project "$GOOGLE_CLOUD_PROJECT" -dir "$SECRETS_DIR" \
     -optional mailgun-webhook-signing-key \
     -optional google-maps-api-key-server \
-    -optional twilio-account-sid \
-    -optional twilio-auth-token \
-    -optional twilio-messaging-service-sid \
     -optional feedback-signer-key \
     -optional feedback-forgejo-token \
     openai-api-key \
@@ -162,11 +158,6 @@ set -- "$@" \
 # toggles. Stays false until the CAN-SPAM postal address + deliverability are
 # signed off.
 [ "${OFF_APP_EMAIL_ENABLED:-}" = "true" ] && set -- "$@" -off-app-email-enabled
-
-# Platform SMS (#2492) is gated by an env flag like the digest toggles. Stays
-# false until A2P registration + counsel sign-off; the Twilio credential files
-# are still passed below (empty when the optional secrets are absent).
-[ "${PLATFORM_SMS_ENABLED:-}" = "true" ] && set -- "$@" -platform-sms-enabled
 
 # Activity digest (#1924). Daily and weekly cadences toggle
 # independently. The recipient and timezone are shared.

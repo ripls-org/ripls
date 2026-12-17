@@ -229,7 +229,7 @@ func TestEndToEnd_CompleteRequestLifecycle(t *testing.T) {
 	// simulation user, so the offer-to-fulfill notification routes to the off-app
 	// email channel and must be suppressed there — before any (mock) provider
 	// send — which is what stops E2E and load-test traffic from burning the
-	// shared Mailgun daily quota and the metered A2P SMS path. Asserted only in
+	// shared Mailgun daily quota. Asserted only in
 	// local mode, where the server's structured logs are captured (a deployed
 	// server's process logs aren't reachable from the test).
 	if os.Getenv("E2E_SERVER_URL") == "" {
