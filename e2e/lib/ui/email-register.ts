@@ -52,7 +52,7 @@ export interface CompleteEmailRegisterOptions {
  * harmless because the newest code is the live one, and the UI submits whatever
  * we type next.
  */
-export async function readDevCode(
+async function readDevCode(
   opts: Pick<CompleteEmailRegisterOptions, 'baseUrl' | 'specSlug' | 'email'>,
 ): Promise<string> {
   const client = createTestClient(LoginService, {
@@ -157,16 +157,18 @@ export async function completeEmailRegister(
   await nameStep.click();
 }
 
+const addEmailScreen = (page: Page) =>
+  page.locator('[flt-semantics-identifier="add-email-screen"]');
+
+type AttachOptions = Pick<CompleteEmailRegisterOptions, 'baseUrl' | 'specSlug' | 'email'>;
+
 /**
- * Drive the add-email screen (EmailAuthScreen.attach): address → code. There is
- * no name step; the screen closes once the address is on the account.
+ * Drive the add-email screen (EmailAuthScreen.attach) through address → code,
+ * starting from the address step, and submit the code. There is no name step.
+ * Says nothing about the outcome: use it directly when a refusal is expected.
  */
-export async function completeEmailAttach(
-  page: Page,
-  opts: Pick<CompleteEmailRegisterOptions, 'baseUrl' | 'specSlug' | 'email'>,
-): Promise<void> {
-  const screen = page.locator('[flt-semantics-identifier="add-email-screen"]');
-  await screen.waitFor({ timeout: 20_000 });
+export async function submitEmailAttach(page: Page, opts: AttachOptions): Promise<void> {
+  await addEmailScreen(page).waitFor({ timeout: 20_000 });
   await typeIntoStepField(page, opts.email);
   await page.getByRole('button', { name: /email me a code/i }).click();
 
@@ -174,5 +176,10 @@ export async function completeEmailAttach(
   await verify.waitFor({ timeout: 20_000 });
   await typeIntoStepField(page, await readDevCode(opts));
   await verify.click();
-  await expect(screen).toHaveCount(0, { timeout: 20_000 });
+}
+
+/** submitEmailAttach, then wait for the screen to close on success. */
+export async function completeEmailAttach(page: Page, opts: AttachOptions): Promise<void> {
+  await submitEmailAttach(page, opts);
+  await expect(addEmailScreen(page)).toHaveCount(0, { timeout: 20_000 });
 }

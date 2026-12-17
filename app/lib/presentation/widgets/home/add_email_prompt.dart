@@ -21,53 +21,48 @@ class AddEmailPrompt extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      child: Semantics(
-        identifier: 'add-email-prompt',
-        explicitChildNodes: true,
-        container: true,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 4),
-          decoration: BoxDecoration(
-            color: AppColors.surface(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border(context)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: Icon(Icons.mail_outline,
-                    color: AppColors.textSecondary(context)),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 4, 4),
+        decoration: BoxDecoration(
+          color: AppColors.surface(context),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border(context)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Icon(Icons.mail_outline,
+                  color: AppColors.textSecondary(context)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              // Stacked, so large text wraps instead of running off a
+              // narrow screen.
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.homeAddEmailPrompt,
+                    style: TextStyle(color: AppColors.textPrimary(context)),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () => unawaited(AddEmailScreen.open(context)),
+                    child: Text(context.l10n.homeAddEmailAction),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                // Stacked, so large text wraps instead of running off a
-                // narrow screen.
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.l10n.homeAddEmailPrompt,
-                      style: TextStyle(color: AppColors.textPrimary(context)),
-                    ),
-                    TextButton(
-                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                      onPressed: () => unawaited(AddEmailScreen.open(context)),
-                      child: Text(context.l10n.homeAddEmailAction),
-                    ),
-                  ],
-                ),
+            ),
+            IconAction(
+              icon: Icons.close,
+              iconSize: 18,
+              semanticsLabel: context.l10n.homeAddEmailDismiss,
+              onPressed: () => unawaited(
+                ref.read(addEmailPromptProvider.notifier).dismiss(),
               ),
-              IconAction(
-                icon: Icons.close,
-                iconSize: 18,
-                semanticsLabel: context.l10n.homeAddEmailDismiss,
-                onPressed: () => unawaited(
-                  ref.read(addEmailPromptProvider.notifier).dismiss(),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
