@@ -75,7 +75,7 @@ The version system separates semantic version from build number:
 
 This means `pubspec.yaml` contains only the semantic version (no `+buildnumber` suffix). The build number is `git rev-list --count HEAD` plus `BUILD_NUMBER_OFFSET` from `versions.env`, computed by `scripts/build_number.sh`. Both `release_app.yaml` and the Fastfile call that script.
 
-The offset is 0 until a move to a new git history (#3228). At the move, set it to more than the last uploaded build, so numbers keep increasing. Before building, each release lane compares its number with the store's latest. Equal means the build is already uploaded, so the lane skips. Lower fails the lane and names the offset to raise. Without that guard, the upload would be silently skipped on every release.
+The offset is 0 until a move to a new git history (#3228). At the move, set it to more than the last uploaded build, so numbers keep increasing. Before building, each release lane compares its number with the store's latest. Equal means the build is already uploaded, so the lane skips the build and upload. Android stops there; iOS still hands the uploaded build to the external TestFlight testers, finishing a run that timed out between the upload and the handout. Lower fails the lane and names the offset to raise. Without that guard, the upload would be silently skipped on every release.
 
 ## Key Files
 
