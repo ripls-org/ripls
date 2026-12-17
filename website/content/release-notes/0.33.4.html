@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ripls 0.33.4 Release Notes - Ripls</title>
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/shared.css">
+    <link rel="stylesheet" href="../css/privacy-policy.css">
+</head>
+<body>
+    <header>
+        <img src="../assets/logo.png" alt="Ripls Logo" class="logo-image">
+        <div class="logo-text">ripls</div>
+    </header>
+
+    <section class="content-section">
+        <div class="content-wrapper">
+<h1 id="release-0.33.4">Release 0.33.4</h1>
+            <p class="release-date">December 17, 2026</p>
+<p>Ripls no longer sends notifications by text message. This is the
+first step in making it depend on fewer outside companies.</p>
+<h2 id="whats-changed">What’s Changed</h2>
+<ul>
+<li><p><strong>No More Text Notifications</strong>: If you don’t have
+the app, invitations, reminders and activity now reach you by email
+only. If you signed up with a phone number and have neither the app nor
+an email on your account, you won’t get notifications; installing the
+app turns them back on. Adding an email to a phone account is planned.
+Signing in with a phone number works as before, and the verification
+code is the only text you will get (<a
+href="https://code.ripls.org/ripls-org/ripls/issues/113">#113</a>)</p></li>
+<li><p><strong>New Terms of Service</strong>: The app’s Terms link opens
+a short, general <a href="https://ripls.org/terms.html">Terms of
+Service</a> in place of the old text-message terms. The <a
+href="https://ripls.org/privacy-policy.html">Privacy Policy</a> is
+updated to match (<a
+href="https://code.ripls.org/ripls-org/ripls/issues/113">#113</a>)</p></li>
+<li><p><strong>Inviting Someone New</strong>: Picking a person who isn’t
+on Ripls yet now tells you to share the link with them, instead of
+saying that inviting them is “coming soon” (<a
+href="https://code.ripls.org/ripls-org/ripls/issues/113">#113</a>)</p></li>
+</ul>
+<h2 id="bug-fixes">Bug Fixes</h2>
+<ul>
+<li><strong>Backup AI Provider</strong>: The OpenAI model Ripls used as
+its last backup for AI features was shut down by OpenAI on December 11,
+so that backup had stopped working. It now uses a current model (<a
+href="https://code.ripls.org/ripls-org/ripls/pulls/117">#117</a>)</li>
+</ul>
+<h2 id="under-the-hood">Under the Hood</h2>
+<ul>
+<li><p><strong>Standing on Our Own</strong>: The goal of depending on
+other companies as little as possible is written down, with a list of
+the outside services still in use and the plan for each (<a
+href="https://code.ripls.org/ripls-org/ripls/pulls/116">#116</a>)</p></li>
+<li><p><strong>Twilio Removed</strong>: The text-message sender, its
+webhooks, opt-out records, settings and monitoring are gone. The server
+deletes the stored opt-out records when this version first starts (<a
+href="https://code.ripls.org/ripls-org/ripls/issues/113">#113</a>)</p></li>
+<li><p><strong>Automatic Reviews</strong>: Larger pull requests get an
+automatic first review (<a
+href="https://code.ripls.org/ripls-org/ripls/pulls/100">#100</a>)</p></li>
+<li><p><strong>Toolchain</strong>: Flutter 3.50.3 and Gradle 9.9.4, plus
+seven routine dependency updates.</p></li>
+</ul>
+            <h2>Previous Releases</h2>
+            <ul>
+                <li><a href="0.33.3.html">0.33.3</a> &mdash; December 7,
+2026</li>
+                <li><a href="0.33.2.html">0.33.2</a> &mdash; December 1,
+2026</li>
+                <li><a href="0.33.1.html">0.33.1</a> &mdash; November
+14, 2026</li>
+                <li><a href="0.33.0.html">0.33.0</a> &mdash; October 23,
+2026</li>
+                <li><a href="0.32.0.html">0.32.0</a> &mdash; September
+19, 2026</li>
+            </ul>
+        </div>
+    </section>
+
+    <footer>
+        <p><a href="/">Back to Home</a></p>
+        <p>&copy; 2025 Type2Fun Foundation, PBC</p>
+    </footer>
+</body>
+</html>
