@@ -65,7 +65,7 @@ directly and don't add a second company in between.
 | Cloud Logging, Monitoring, Functions | Logs and alerts | Self-hosted stack: #64 |
 | Google Cloud Storage | Media | `BucketStorage` already has a local-disk implementation |
 | Secret Manager | Server credentials | The server already accepts a directory of files ([secrets.md](secrets.md)) |
-| Gemini / Vertex AI, OpenAI, Anthropic | AI features | Behind `ai.Provider`; no issue yet |
+| Gemini / Vertex AI, OpenAI, Anthropic | AI features | Self-hosted models or local code, behind `ai.Provider`: #118 |
 | Google Maps Platform | Maps, geocoding, place search | Geocoding and search are behind interfaces; the map widget is not. No issue yet |
 | Mailgun | Email, including sign-in codes | Behind `email.Service`; no issue yet |
 | Google and Apple sign-in | Optional sign-in | Email codes work without them |
