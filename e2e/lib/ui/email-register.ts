@@ -52,7 +52,7 @@ export interface CompleteEmailRegisterOptions {
  * harmless because the newest code is the live one, and the UI submits whatever
  * we type next.
  */
-async function readDevCode(
+export async function readDevCode(
   opts: Pick<CompleteEmailRegisterOptions, 'baseUrl' | 'specSlug' | 'email'>,
 ): Promise<string> {
   const client = createTestClient(LoginService, {
@@ -155,4 +155,24 @@ export async function completeEmailRegister(
   await nameStep.waitFor({ timeout: 20_000 });
   await typeIntoStepField(page, opts.name);
   await nameStep.click();
+}
+
+/**
+ * Drive the add-email screen (EmailAuthScreen.attach): address → code. There is
+ * no name step; the screen closes once the address is on the account.
+ */
+export async function completeEmailAttach(
+  page: Page,
+  opts: Pick<CompleteEmailRegisterOptions, 'baseUrl' | 'specSlug' | 'email'>,
+): Promise<void> {
+  const screen = page.locator('[flt-semantics-identifier="add-email-screen"]');
+  await screen.waitFor({ timeout: 20_000 });
+  await typeIntoStepField(page, opts.email);
+  await page.getByRole('button', { name: /email me a code/i }).click();
+
+  const verify = page.getByRole('button', { name: /^verify$/i });
+  await verify.waitFor({ timeout: 20_000 });
+  await typeIntoStepField(page, await readDevCode(opts));
+  await verify.click();
+  await expect(screen).toHaveCount(0, { timeout: 20_000 });
 }
