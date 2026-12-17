@@ -72,8 +72,7 @@ class Environment {
   }
 
   /// Absolute URL of this deployment's terms of service, linked from the
-  /// SMS-consent disclosure. Empty hides the link rather than rendering a dead
-  /// one — the consent copy still stands on its own.
+  /// phone-entry step. Empty hides the link rather than rendering a dead one.
   static String get termsUrl {
     return const String.fromEnvironment('TERMS_URL', defaultValue: '');
   }

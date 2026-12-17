@@ -463,9 +463,7 @@ class _ItemShareSheetState extends ConsumerState<ItemShareSheet> {
   }
 
   // Additive invite actions. "Invite people" adds existing Ripls members
-  // directly (no consent / 10DLC needed — they're already on the app). Inviting
-  // off-app contacts by text is still gated on platform SMS (A2P 10DLC; #2492
-  // SMS-2/3) and surfaced as "coming soon" inside the member picker.
+  // directly. Anyone else is invited by sharing the link.
   Widget _buildAudienceActions() {
     return Column(
       children: [
