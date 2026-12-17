@@ -128,7 +128,9 @@ test('dismissing the Home prompt survives a reload', async ({ page }) => {
   });
 
   await promptButton(page).waitFor({ timeout: 30_000 });
-  await page.getByRole('button', { name: /^dismiss$/i }).click();
+  // Not anchored at the end: an IconAction has a label and a tooltip, and Flutter
+  // Web joins the two into one name ("Dismiss Dismiss").
+  await page.getByRole('button', { name: /^dismiss\b/i }).click({ timeout: 15_000 });
   await expect(promptButton(page)).toHaveCount(0);
 
   // The prompt appears a moment after Home does, once the profile has loaded, so
