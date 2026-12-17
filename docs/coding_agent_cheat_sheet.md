@@ -392,8 +392,8 @@ once-per-PR checks.
 If any of these test workflows fails on a `claude/*` PR head:
 
 - Go Tests, Flutter Tests, Terraform Tests, Test iOS Build,
-  Test Docker Build, AI Provider Integration Tests,
-  Run End-to-End Tests on Dev
+  Test Docker Build, AI Provider Integration Tests, Web E2E,
+  Cloud Functions Tests, Check Versions
 
 …then that workflow's `fixer` job starts `claude_fix_ci_failure`
 (`.github/scripts/ci_failure_hook.sh`). It pulls the failed
