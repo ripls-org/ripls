@@ -2,8 +2,8 @@
 # Doc-context metadata for docs/llms.txt — update when this doc changes.
 # How it works + schema: docs/context_map.md
 context:
-  description: How /ripls-reviews turns review findings into GitHub issues — required metadata, labels, issue type, dedup, and format.
-  triggers: [issue-filing, labels, metadata, github-issue]
+  description: How /ripls-reviews turns review findings into issues — required metadata, labels, issue type, dedup, and format.
+  triggers: [issue-filing, labels, metadata, issue-tracker]
   lens: [conventions]
   skills: [reviews]
 freshness:
@@ -14,7 +14,7 @@ freshness:
 
 This spec is followed by every review prompt in `docs/reviews/` and executed by
 the `ripls-reviews` skill. Its purpose: turn the highest-impact findings from
-each review into GitHub issues so they flow into the backlog, where a maintainer
+each review into issues so they flow into the backlog, where a maintainer
 prioritizes them.
 
 ## What gets filed
@@ -117,8 +117,8 @@ The `ripls-reviews` skill, after all reviews complete, parses each report's
    - **Labels**: `auto-filed`, `review:<review_name>`, plus any suggested
      labels from the finding.
    - **Issue Type**: not set at filing time. The finding's `Type` field is
-     recorded as a "Type hint" in the issue body; a maintainer assigns the
-     GitHub Issue Type later.
+     recorded as a "Type hint" in the issue body; a maintainer
+     turns it into a label if one fits.
 3. **Does not** assign Priority. Issues land on the board without one, and a
    maintainer sets it when reviewing them.
 

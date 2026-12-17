@@ -267,10 +267,10 @@ preserves anything we might want back.
 
 ### 6. TODO Hygiene
 
-If something is temporary, mark it with a TODO comment linked to a GitHub
+If something is temporary, mark it with a TODO comment linked to an
 issue. Don't let TODOs fester.
 
-**Format:** `TODO(#NNN): short description` where `#NNN` is a GitHub issue
+**Format:** `TODO(#NNN): short description` where `#NNN` is an issue
 number. The username form (`TODO(username)`) is acceptable for very
 short-lived TODOs that will be resolved in the same PR, but anything
 intended to outlive the PR must reference an issue.
@@ -289,7 +289,7 @@ grep -rn "TODO\|FIXME\|HACK\|XXX\|WORKAROUND" server/ app/lib/ \
   --include="*.go" --include="*.dart"
 ```
 
-For each TODO, check whether the referenced GitHub issue (if any) is
+For each TODO, check whether the referenced issue (if any) is
 still open:
 ```bash
 gh issue view NNN --json state,title 2>/dev/null

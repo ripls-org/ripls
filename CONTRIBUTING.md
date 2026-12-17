@@ -20,9 +20,9 @@ sign-up. Until you have one:
   and ask for an account, or attach a `git format-patch` series to the issue.
 
 In a checkout, `scripts/forge` is the command-line client for issues, pull
-requests and CI runs. It takes the same arguments as the `gh` forms it replaces
-and talks to whichever forge the checkout's `origin` points at. On Forgejo it
-needs an access token in `FORGEJO_TOKEN` (Settings → Applications on the
+requests and CI runs. It takes the same arguments as GitHub's `gh` and talks to
+the Forgejo instance the checkout's `origin` points at. It needs an access token
+in `FORGEJO_TOKEN` (Settings → Applications on the
 instance).
 
 ## Sign your commits (DCO)
