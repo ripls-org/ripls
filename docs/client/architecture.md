@@ -100,6 +100,10 @@ lib/
 
 ## Core Principles
 
+The project-wide intent to depend on other companies as little as possible
+([independence.md](../independence.md)) covers SDKs too: put a vendor package
+behind an interface we own, as `app/lib/core/observability/` does for Firebase.
+
 ### 1. Async-First Architecture
 
 **All data access is async.** There are no synchronous repository methods.

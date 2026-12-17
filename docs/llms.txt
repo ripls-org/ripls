@@ -12,6 +12,10 @@
 
 - ⚓ [proto_conventions.md](proto_conventions.md): Proto API/model conventions — flattened request/response messages, no cross-RPC reuse, API/models package separation, naming parity. — lens: conventions · globs: proto/** · triggers: proto, protobuf, rpc, api, message, schema
 
+## architecture
+
+- ⚓ [independence.md](independence.md): Design intent that Ripls stands on its own — how to judge any outside service, SDK or vendor before adding one, what is acceptable when a platform leaves no choice, and the inventory of services still depended on with the issue tracking each way out. — lens: architecture · globs: go.mod, app/pubspec.yaml, infra/**, terraform/** · triggers: third-party, vendor, saas, external-service, dependency, self-host, provider, sdk, lock-in, independence, firebase, twilio, google
+
 ## client
 
 - [client/accessibility.md](client/accessibility.md): How the Flutter app stays accessible by default — accessibility primitives (Tappable, Toggle, IconAction, LiveRegion), l10n-sourced semantic labels, and CI-enforced a11y lint rules in scripts/check_a11y.js. — lens: client, accessibility · globs: app/lib/presentation/widgets/accessibility/**, scripts/check_a11y.js · triggers: accessibility, a11y, semantics, screen-reader, voiceover, talkback, reduce-motion, semantic-label

@@ -10,6 +10,16 @@ The project uses Protocol Buffers for API definitions and type safety,
 with the Buf toolchain for code generation. The server is written in Go and
 the client is written with Flutter / Dart.
 
+## Design Intent: Standing on Our Own
+
+Ripls should depend on other companies as little as possible. Before adding a
+service, SDK or vendor, prefer building it ourselves, then running open-source
+software, then an open protocol. An outside service is the last choice: behind
+an interface we own, and optional, so the server still runs without it. Don't
+deepen an existing vendor dependency when a neutral design costs about the same.
+[`docs/independence.md`](docs/independence.md) has the full rule and the
+inventory of what is left to remove.
+
 ## Where the repository lives
 
 Development happens on a Forgejo instance, at
@@ -304,6 +314,7 @@ that have been there for months with no one watching.
   create the abstraction interface first to minimize code duplication
 - **Provider Agnostic**: Keep infrastructure and containerization
   provider-agnostic; avoid cloud-specific dependencies in core application code
+  (see *Design Intent* above)
 - **Single Responsibility**: Each function/module should have a clear, single
   purpose
 

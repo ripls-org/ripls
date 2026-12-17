@@ -237,6 +237,8 @@ flutter pub outdated --dependency-overrides
 - Check if the alternative is a drop-in replacement
 - Note migration effort required
 
+Also flag any package that exists to reach a vendor's hosted service, and check it against `docs/independence.md`: it should be in the inventory there, behind an interface we own, and optional at runtime.
+
 ### 9. Update Priority Assessment
 
 **Critical (update immediately):**

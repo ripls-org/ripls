@@ -85,6 +85,10 @@ The ripls server is a Go-based HTTP/JSON API built on Connect-Go (gRPC-compatibl
 
 ## Core Design Principles
 
+The project-wide intent to depend on other companies as little as possible
+([independence.md](../independence.md)) applies to every external dependency in
+the diagram above.
+
 ### 1. Service Independence
 
 **Services should not call or depend on other services.**

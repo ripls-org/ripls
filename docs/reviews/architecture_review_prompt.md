@@ -48,6 +48,7 @@ cat docs/reviews/reports/architecture_review.md 2>/dev/null || echo "No previous
 - `docs/server/architecture.md` - Server design principles
 - `docs/client/architecture.md` - Client MVVM architecture
 - `docs/client/caching.md` - Repository pattern and caching
+- `docs/independence.md` - Depending on other companies as little as possible
 - `CLAUDE.md` - Proto separation rules
 
 ## Areas to Review
@@ -122,6 +123,15 @@ Per `docs/client/caching.md`:
 - **Test coverage**: Check for missing test files alongside implementations
 - **Mock usage**: Verify mock implementations exist for interfaces
 - **Test isolation**: Each test should be independent
+
+### 8. Independence from Outside Services
+
+Per `docs/independence.md`, Ripls should depend on other companies as little as possible.
+
+- **New services**: Flag any new vendor, SDK or hosted service that had a self-hosted or open-protocol alternative
+- **Leaks**: Look for vendor types, identifiers or errors outside the package that wraps the vendor
+- **Required credentials**: The server must start, and core features work, with the credential absent
+- **Inventory**: Verify the table in `docs/independence.md` matches the code
 
 ## Output Format
 
