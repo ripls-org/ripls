@@ -5,6 +5,7 @@ The `user` service implements the UserService RPC interface: reading user profil
 ## Key files
 
 - `service.go` — service struct, constructor, and `GetUser` / `UpdateUser` RPCs.
+- `add_phone.go`, `add_email_address.go` — `AddPhoneNumber` and `AddEmailAddress`: attach a second, verified way to sign in to the caller's account, and claim invitations sent to it.
 - `user_stories.go` — `ListUserStories`: retrieves the activity stories associated with a user.
 - `stats.go` — user-level statistics (loan counts, etc.) used in profile views.
 

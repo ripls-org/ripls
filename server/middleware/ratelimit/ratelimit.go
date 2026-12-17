@@ -548,10 +548,17 @@ func DefaultLoginRules() []Rule {
 // it is a rare, authenticated upgrade action, so both per-user and per-IP
 // budgets are tight. Firebase already gates OTP cost upstream — this is a
 // cheap server-side backstop against the verify path being hammered.
+// AddEmailAddress is its email inverse and gets the same budget; the code it
+// depends on is already limited by RequestEmailCode and VerifyEmailCode.
 func DefaultUserRules() []Rule {
 	return []Rule{
 		{
 			Procedure:   apiconnect.UserServiceAddPhoneNumberProcedure,
+			IPLimit:     &Budget{Rate: rate.Every(6 * time.Minute), Burst: 5}, // 5/30min
+			UserIDLimit: &Budget{Rate: rate.Every(6 * time.Minute), Burst: 5}, // 5/30min
+		},
+		{
+			Procedure:   apiconnect.UserServiceAddEmailAddressProcedure,
 			IPLimit:     &Budget{Rate: rate.Every(6 * time.Minute), Burst: 5}, // 5/30min
 			UserIDLimit: &Budget{Rate: rate.Every(6 * time.Minute), Burst: 5}, // 5/30min
 		},

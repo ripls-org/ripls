@@ -1,6 +1,26 @@
 package storage
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/lib/pq"
+)
+
+// UserEmailIndex is the unique index that keeps one address on one live
+// account. Pass it to IsUniqueViolation to recognize a write it rejected.
+const UserEmailIndex = "idx_user_email_unique"
+
+// uniqueViolation is the SQLSTATE PostgreSQL reports when a write breaks a
+// unique index or constraint.
+const uniqueViolation = "23505"
+
+// IsUniqueViolation reports whether err is a write that the named unique index
+// rejected. It names the index because a row can break more than one, and each
+// means something different to the caller.
+func IsUniqueViolation(err error, index string) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && string(pqErr.Code) == uniqueViolation && pqErr.Constraint == index
+}
 
 // ErrRecordNotFound is returned when a Get/Update target is missing.
 var ErrRecordNotFound = errors.New("storage: record not found")

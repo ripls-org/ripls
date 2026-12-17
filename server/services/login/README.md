@@ -16,7 +16,7 @@ The `login` service implements the LoginService RPC interface: user registration
 ## Email ownership proof (#2571)
 
 Phone auth proves ownership via a Firebase OTP token; email/password proved
-nothing, which is why `promoteProvisionalByEmail` could be triggered by someone
+nothing, which is why `provisional.PromoteByEmail` could be triggered by someone
 who did not own the address ("email shadowing"). `email_otp.go` closes that by
 giving email the same shape phone has: obtain a portable proof first, then
 present it to whichever of register/login applies.

@@ -460,12 +460,13 @@ func wireServices(ctx context.Context, cfg *config.Config, logger *logging.Logge
 	loginService := login.New(loginCfg)
 	// Pass the same typed-nil-guarded phone verifier the login service uses so
 	// AddPhoneNumber is enabled exactly when phone auth is configured. The bus
-	// lets phone-attach promotion announce community joins like an invite-link join.
+	// lets invitations claimed by an added phone or email announce community joins
+	// like an invite-link join.
 	var userPhoneAuth auth.PhoneTokenVerifier
 	if deps.firebaseAuth != nil {
 		userPhoneAuth = deps.firebaseAuth
 	}
-	userService := user.New(userManager, sqlStorage, userPhoneAuth, communityEventBus)
+	userService := user.New(userManager, sqlStorage, userPhoneAuth, deps.authTokenConfig, communityEventBus)
 	// User feedback is filed in one tracker: a Forgejo instance when its URL
 	// is configured, GitHub otherwise. Either way the health check is
 	// registered only when credentials are present, so a deployment without a

@@ -34,7 +34,7 @@ func setupPhoneUserService(t *testing.T, mock auth.PhoneTokenVerifier) (*Service
 	sqlStorage, cleanup := storage.SetupTestStorage(t)
 	t.Cleanup(cleanup)
 	userManager := auth.NewUserManager(sqlStorage)
-	service := New(userManager, sqlStorage, mock, cebus.Publisher(nil))
+	service := New(userManager, sqlStorage, mock, testTokenConfig, cebus.Publisher(nil))
 	return service, userManager, sqlStorage
 }
 
