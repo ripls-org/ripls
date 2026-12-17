@@ -232,7 +232,7 @@ user; never run an interactive `gcloud auth ... login` from a tool.
   `README.md` covering purpose, key files/types, and when to add code here
   vs. an adjacent directory. Style models: `server/ai/README.md` for larger
   packages, `app/lib/presentation/widgets/creation/README.md` for smaller
-  ones. No vendor names in package-level docs — use the capability instead.
+  ones.
 
 ### READMEs and Internal Documentation
 
