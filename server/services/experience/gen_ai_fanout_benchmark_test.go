@@ -68,7 +68,7 @@ func TestGenExperienceRealFanoutBenchmark_Anthropic(t *testing.T) {
 
 // TestGenExperienceRealFanoutBenchmark_OpenAI measures end-to-end
 // wall-clock through service.GenExperience with the OpenAI provider.
-// Defaults to gpt-5-mini; override via OPENAI_MODEL.
+// Defaults to ai.DefaultOpenAIModel; override via OPENAI_MODEL.
 func TestGenExperienceRealFanoutBenchmark_OpenAI(t *testing.T) {
 	openaiKey := os.Getenv("OPENAI_API_KEY")
 	if openaiKey == "" {
@@ -76,7 +76,7 @@ func TestGenExperienceRealFanoutBenchmark_OpenAI(t *testing.T) {
 	}
 	model := os.Getenv("OPENAI_MODEL")
 	if model == "" {
-		model = "gpt-5-mini"
+		model = ai.DefaultOpenAIModel
 	}
 	provider, err := ai.NewOpenAIProvider(openaiKey, model, ai.DefaultTemperature)
 	if err != nil {

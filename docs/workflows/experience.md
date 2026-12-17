@@ -76,8 +76,8 @@ post-creation flow and then **auto-opens the share sheet** (`ItemShareSheet.show
 **Inviting is a separate action via the share sheet.** `ItemShareSheet`, on open, calls
 `CommunityService.ShareItem(experienceId)` — which finds the event's per-item community
 (provisioned at creation) and returns its open `/go/{code}` link + QR. From there the
-host can Copy/Share the link, **Invite people** (phone/email → provisional members +
-host-relay SMS, via `ShareItem` invitees), or **Add Community** (share to existing
+host can Copy/Share the link, **Invite people** (existing Ripls members, via
+`ShareItem` invitees), or **Add Community** (share to existing
 communities via `ShareItem.share_to_community_ids`). `ShareItem` is the only add-path:
 the per-type `ShareExperience` RPC was removed in #2526.
 

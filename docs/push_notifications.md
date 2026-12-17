@@ -52,7 +52,7 @@ Client receives push → Calls GetCommunityEventsSince RPC → Updates UI
 
 **Notification Service:**
 - [`server/notifications/service.go`](../server/notifications/service.go) - Provider-agnostic notification service
-  - Interface: `NotifyUser()`, `HasDevices()`, `UnregisterDevice()`, `SendPhoneOptInWelcome()` (one-time opt-in confirmation SMS/RCS, sent on first phone registration)
+  - Interface: `NotifyUser()`, `HasDevices()`, `UnregisterDevice()`
   - Multi-provider support with platform-specific routing
   - Automatic cleanup of invalid device tokens
 
@@ -182,18 +182,18 @@ device (`len(devices) == 0`). EMAIL-1 (epic #2492) turns that seam into the
   (`off_app_summary.go`); any miss degrades to the plain layout. Either way the
   email is wrapped in the branded shell with a CAN-SPAM footer + one-click
   unsubscribe.
-- **Short-link CTA:** both off-app channels land the recipient on a short
+- **Short-link CTA:** the email lands the recipient on a short
   `/go/{code}` share link to the entity rather than a long entity-ID URL.
   `notificationLink` (`deeplink.go`) resolves it best-effort via the injected
   `ShareLinkResolver` (`WithShareLinkResolver`, satisfied by the community
   service's `ShortLinkCodeForEntity`); any failure or non-linkable notification
   degrades to the channel's bare `AppBaseURL`.
-- **Neither off-app channel fits the provider map** (no `UserDevice` row), so
-  each is a separate field on the service — email via `WithOffAppEmail`, SMS via
-  `WithSMS` — not a `providers[platform]` entry. The no-device branch routes by
-  handle in the same `dispatchOffApp`: SMS for a phone-bearing recipient, email
-  otherwise (SMS internals, including its own flag gate and email fallback, live in
-  [`sms_notifications.md`](sms_notifications.md)).
+- **Email doesn't fit the provider map** (no `UserDevice` row), so it is a
+  separate field on the service, wired via `WithOffAppEmail`, not a
+  `providers[platform]` entry.
+- **Email is the only off-app channel.** Text messages were removed in #113. A
+  recipient with no device and no email on file is not reached
+  (`outcome="suppressed_no_handle"`), even if they have a phone number.
 - **Best-effort & flag-gated:** a disabled channel, missing email, opt-out, or
   send failure is logged with structured `channel` + `outcome` fields (the
   observable for Cloud Logging queries) and never fails the originating

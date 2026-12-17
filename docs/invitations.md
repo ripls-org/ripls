@@ -31,7 +31,7 @@ Ripls uses invitation links to grow communities. Each community member can gener
 ### Server
 
 - **GetOrCreateShareLink** - Creates or retrieves a share link for a target (community invite, gear, transfer, request, or experience). The canonical link-creation RPC. Item-target links (gear, experience, request, transfer) are always scoped to the item's ad-hoc origin community; the `community_id` argument is used only for caller-membership auth, not for the link scope. (The legacy `GetOrCreateInviteLink` shim was removed in #2058.)
-- **ShortLinkCodeForEntity** - Server-internal (no RPC) find-or-create that returns the `/go` short code for an entity (experience/gear/request) in a community, keyed on the resolved community's owner. Item-target links are re-scoped to the item's ad-hoc origin community. With no entity it falls back to a **community-invite** link that lands on the community itself (for community-wide notifications like a member joining). Used by the off-app notification channel so SMS and email carry a short `/go` link rather than a long entity-ID URL (`server/notifications/deeplink.go`). Skips auth and the "shared with this community" verify — the notification's community already references the entity.
+- **ShortLinkCodeForEntity** - Server-internal (no RPC) find-or-create that returns the `/go` short code for an entity (experience/gear/request) in a community, keyed on the resolved community's owner. Item-target links are re-scoped to the item's ad-hoc origin community. With no entity it falls back to a **community-invite** link that lands on the community itself (for community-wide notifications like a member joining). Used by the off-app notification channel so email carries a short `/go` link rather than a long entity-ID URL (`server/notifications/deeplink.go`). Skips auth and the "shared with this community" verify — the notification's community already references the entity.
 - **AcceptInvitationLink** - Adds an authenticated user to a community
 - **RevokeShareLink** - Invalidates a share link by short code (caller must be the inviter)
 - **CheckInvitation** - Validates a short code without authentication (for landing pages); defined on the login service (`server/services/login/registration.go`)
@@ -84,7 +84,7 @@ The hostname is environment-specific:
 - Development: `dev.ripls.app`
 - Local: `localhost:8080`
 
-The `/go/` prefix is intentionally generic — it's a short-link system that started with invitations and is now also the link form used in **off-app notifications** (SMS/email): a short, legible `/go/{code}` that deep-links the recipient to the entity the notification is about, and (unlike `/experience/…`, `/gear/…`, `/request/…`) one of the few ripls.app paths universal-linked into the native app.
+The `/go/` prefix is intentionally generic — it's a short-link system that started with invitations and is now also the link form used in **off-app notifications** (email): a short, legible `/go/{code}` that deep-links the recipient to the entity the notification is about, and (unlike `/experience/…`, `/gear/…`, `/request/…`) one of the few ripls.app paths universal-linked into the native app.
 
 **Item-target share links** (gear, experience, request, transfer) are always scoped to
 the item's ad-hoc origin community, regardless of the mint-time `community_id`

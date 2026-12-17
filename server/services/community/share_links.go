@@ -416,7 +416,7 @@ func (s *Service) getOrCreateShareLink(ctx context.Context, communityID, inviter
 // community-invite fallback links (no entity set).
 //
 // It is the server-internal seam the off-app notification channel uses to put a
-// short, legible `/go` link in SMS and email instead of a long entity-ID URL.
+// short, legible `/go` link in email instead of a long entity-ID URL.
 // Because the recipient is already a member (they are being notified about this
 // community), the link's open-join is a no-op for them, and for a per-item
 // ad-hoc community the owner is the host who already minted this link, so the

@@ -4,7 +4,7 @@
 context:
   description: Design intent that Ripls stands on its own — how to judge any outside service, SDK or vendor before adding one, what is acceptable when a platform leaves no choice, and the inventory of services still depended on with the issue tracking each way out.
   globs: [go.mod, app/pubspec.yaml, infra/**, terraform/**]
-  triggers: [third-party, vendor, saas, external-service, dependency, self-host, provider, sdk, lock-in, independence, firebase, twilio, google]
+  triggers: [third-party, vendor, saas, external-service, dependency, self-host, provider, sdk, lock-in, independence, firebase, google]
   lens: [architecture]
   alwaysApply: true
   domain: architecture
@@ -35,7 +35,7 @@ is whether someone else can switch the feature off, charge for it or see the
 data that goes through it.
 
 Sometimes a feature is not worth its dependency. Dropping it is a valid answer:
-SMS notifications are being removed for this reason (#113).
+SMS notifications were removed for this reason (#113).
 
 ## When an outside service is used
 
@@ -58,7 +58,6 @@ directly and don't add a second company in between.
 
 | Service | Used for | Way out |
 |---|---|---|
-| Twilio | SMS notifications | Being removed: #113 |
 | Firebase Cloud Messaging | App notifications | Web Push, UnifiedPush and direct APNs: #114 |
 | Firebase Phone Auth | Phone sign-up and sign-in | Stays for now: #115 |
 | Firebase Crashlytics | Crash reports | Self-hosted Sentry-protocol server: #65 |
@@ -66,7 +65,7 @@ directly and don't add a second company in between.
 | Cloud Logging, Monitoring, Functions | Logs and alerts | Self-hosted stack: #64 |
 | Google Cloud Storage | Media | `BucketStorage` already has a local-disk implementation |
 | Secret Manager | Server credentials | The server already accepts a directory of files ([secrets.md](secrets.md)) |
-| Gemini / Vertex AI, OpenAI, Anthropic | AI features | Behind `ai.Provider`; no issue yet |
+| Gemini / Vertex AI, OpenAI, Anthropic | AI features | Self-hosted models or local code, behind `ai.Provider`: #118 |
 | Google Maps Platform | Maps, geocoding, place search | Geocoding and search are behind interfaces; the map widget is not. No issue yet |
 | Mailgun | Email, including sign-in codes | Behind `email.Service`; no issue yet |
 | Google and Apple sign-in | Optional sign-in | Email codes work without them |

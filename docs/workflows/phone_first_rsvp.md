@@ -93,9 +93,5 @@ the #2492 web2-pivot e2e plan (archived).
 - The event's `rsvpYesCount` reflects the guest's RSVP.
 - The guest's share sheet shows a `/go/` link with Copy/Share, and **no** "Invite people" /
   "Invite community" rows (audience management stays host-only — #2630).
-- No OTP is delivered via platform SMS — phone verification rides Firebase (the Auth Emulator in
-  tests; real Firebase phone auth in prod). In **prod**, `PhoneRegister` now also fires the one-time
-  opt-in **welcome** SMS/RCS on the platform channel (best-effort, #2492; see
-  [registration_and_login.md](../registration_and_login.md) and
-  [push_notifications.md](../push_notifications.md)); in this e2e that send is suppressed because the
-  guest is a simulation identity (#2588), so no provider is reached.
+- The verification code is the only text message. It is sent by Firebase (the Auth Emulator in
+  tests; real Firebase phone auth in prod).

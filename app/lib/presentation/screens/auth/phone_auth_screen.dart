@@ -140,20 +140,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
               (widget.requestId ?? '').isNotEmpty ||
               (widget.communityId ?? '').isNotEmpty));
 
-  /// The entry point that brought this user to the phone step, which decides
-  /// what the SMS consent disclosure says they're opting into. Reuses the same
-  /// signals the header uses to frame its title, so the consent lead-in and the
-  /// heading always describe the same thing (#2724).
-  PhoneConsentContext get _consentContext {
-    if ((widget.experienceId ?? '').isNotEmpty) return PhoneConsentContext.event;
-    if ((widget.requestId ?? '').isNotEmpty) return PhoneConsentContext.request;
-    if ((widget.gearId ?? '').isNotEmpty) return PhoneConsentContext.item;
-    return PhoneConsentContext.community;
-  }
-
-  /// Which verb the phone-entry heading uses for a non-RSVP guest flow. Same
-  /// precedence as [_consentContext] so the heading and the consent lead-in
-  /// can never describe different things.
+  /// Which verb the phone-entry heading uses for a non-RSVP guest flow.
   GuestFlowKind get _guestFlowKind {
     if ((widget.requestId ?? '').isNotEmpty) return GuestFlowKind.request;
     if ((widget.gearId ?? '').isNotEmpty) return GuestFlowKind.gear;
@@ -383,9 +370,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        // SMS opt-in consent disclosure + the RCS-required Terms/Privacy links
-        // (#2492); extracted to PhoneConsentDisclosure to keep this file small.
-        PhoneConsentDisclosure(entryContext: _consentContext),
+        const PhoneConsentDisclosure(),
         // Phone-first guest screen: the email/Google paths live below the fold
         // (they replaced the separate register screen for this flow, #2492).
         if (_isGuestActionFlow) _buildSecondaryAuthOptions(context),

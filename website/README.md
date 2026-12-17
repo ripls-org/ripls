@@ -38,8 +38,7 @@ website/
     ├── js/                  # waitlist.js — shared signup handler for all 3 pages
     ├── assets/              # shared images (logo, etc.)
     ├── legal/               # privacy-policy.html
-    ├── sms-terms.html       # SMS terms (A2P 10DLC), served at /sms-terms.html
-    ├── sms-opt-in.html      # SMS opt-in / consent proof (linked in the 10DLC campaign registration)
+    ├── terms.html           # Terms of Service, linked from the app; /sms-terms.html redirects here
     ├── release-notes/       # per-release notes (Pandoc-rendered)
     ├── invite.html          # community invite card, served at /go/<code>
     ├── reset-password.html  # password-reset landing

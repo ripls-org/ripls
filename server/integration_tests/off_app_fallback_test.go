@@ -4,52 +4,43 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
-	"go.ripls.org/ripls/server/clock"
 	"go.ripls.org/ripls/server/email"
 	"go.ripls.org/ripls/server/gen/ripls/models"
 	"go.ripls.org/ripls/server/notifications"
 	"go.ripls.org/ripls/server/notifications/noop"
-	"go.ripls.org/ripls/server/notifications/sms"
-	"go.ripls.org/ripls/server/smsoptout"
 	"go.ripls.org/ripls/server/storage"
 )
 
 // off_app_fallback_test.go is the integration proof for the off-app
 // notification channel (#2492): when a recipient has no active app device,
-// NotifyUser must reach them off-app — SMS for a phone handle, email otherwise —
-// and the message must carry a *resolvable* `/go/{code}` short link pointing at
-// the notification's entity. It exercises the real path end to end:
-// NotifyUser → device lookup (real DB, no devices) → dispatchOffApp → the real
-// smsoptout + quiethours stores → the real community ShortLinkCodeForEntity
-// resolver (real community service + DB) → the channel senders.
+// NotifyUser must reach them by email, and the message must carry a *resolvable*
+// `/go/{code}` short link pointing at the notification's entity. It exercises
+// the real path end to end: NotifyUser → device lookup (real DB, no devices) →
+// dispatchOffApp → the real community ShortLinkCodeForEntity resolver (real
+// community service + DB) → the email sender.
 //
-// It drives NotifyUser directly rather than through the community event bus
-// because the bus detaches dispatch onto a fresh context (deriveDispatchCtx
-// keeps only request_id/user_id, not the simulation clock), so a bus-driven
-// test could not deterministically control the quiet-hours window. Who gets
-// notified for a given event (the subscriber's recipient resolution) is covered
-// by the community_subscriber tests; this test owns the off-app *delivery*.
+// It drives NotifyUser directly rather than through the community event bus.
+// Who gets notified for a given event (the subscriber's recipient resolution)
+// is covered by the community_subscriber tests; this test owns the off-app
+// *delivery*.
 
 const (
 	offAppInviteePhone = "+14155557654"
 	offAppInviteeEmail = "invitee-offapp@example.com"
-	offAppDenver       = "America/Denver"
 )
 
 // offAppHarness is a fully-wired off-app notification stack over a fresh test
-// DB: the real notification service (with mock SMS + mock email senders and the
-// real community share-link resolver), plus a seeded host, a deviceless invitee
+// DB: the real notification service (with a mock email sender and the real
+// community share-link resolver), plus a seeded host, a deviceless invitee
 // (phone + email on file), a community the invitee belongs to, and an
 // experience shared into it. The notification under test references that
 // experience so the deep link has a real target to resolve.
 type offAppHarness struct {
 	db           *storage.ProtoSQLStorage
 	notif        notifications.Service
-	mockSMS      *sms.MockSMSSender
 	mockEmail    *email.MockEmailService
 	inviteeID    string
 	communityID  string
@@ -68,7 +59,6 @@ func newOffAppHarness(t *testing.T) *offAppHarness {
 		t.Fatalf("bucket: %v", err)
 	}
 
-	mockSMS := &sms.MockSMSSender{}
 	mockEmail := &email.MockEmailService{}
 
 	// The community service (which owns the resolver) needs the notification
@@ -79,11 +69,6 @@ func newOffAppHarness(t *testing.T) *offAppHarness {
 	notif := notifications.NewService(
 		[]notifications.Provider{noop.NewProvider(models.DevicePlatform_DEVICE_PLATFORM_IOS)},
 		db,
-		notifications.WithSMS(notifications.SMSChannel{
-			Enabled:    true,
-			Sender:     mockSMS,
-			AppBaseURL: "https://test.example.com",
-		}),
 		notifications.WithOffAppEmail(notifications.OffAppEmailConfig{
 			Enabled:     true,
 			Sender:      mockEmail,
@@ -102,14 +87,13 @@ func newOffAppHarness(t *testing.T) *offAppHarness {
 	insertUser(t, db, hostID, "host-offapp@example.com", "Host")
 
 	// The invitee is deviceless (no UserDevice row) with both a phone and an
-	// email on file, so the channel is chosen by handle, not availability.
+	// email on file: having a phone must not keep the email from being sent.
 	phone := offAppInviteePhone
 	if _, err := db.Insert(ctx, &models.User{
-		Id:                inviteeID,
-		Name:              "Deviceless Invitee",
-		Email:             offAppInviteeEmail,
-		PhoneNumber:       &phone,
-		PreferredTimezone: offAppDenver,
+		Id:          inviteeID,
+		Name:        "Deviceless Invitee",
+		Email:       offAppInviteeEmail,
+		PhoneNumber: &phone,
 	}); err != nil {
 		t.Fatalf("seed invitee: %v", err)
 	}
@@ -152,36 +136,21 @@ func newOffAppHarness(t *testing.T) *offAppHarness {
 	}
 
 	return &offAppHarness{
-		db: db, notif: notif, mockSMS: mockSMS, mockEmail: mockEmail,
+		db: db, notif: notif, mockEmail: mockEmail,
 		inviteeID: inviteeID, communityID: communityID,
 		experienceID: experienceID, notification: notification,
 	}
 }
 
-// daytime returns a context whose simulation clock sits at noon in the
-// invitee's timezone — safely outside the 22:00–07:00 quiet-hours window.
-func daytime() context.Context {
-	denver, _ := time.LoadLocation(offAppDenver)
-	return clock.WithSimulationTime(context.Background(), time.Date(2026, 6, 26, 12, 0, 0, 0, denver))
-}
-
-// shortLinkCodeIn extracts the `/go/{code}` short code from a message body, or
-// fails the test if none is present.
-func shortLinkCodeIn(t *testing.T, body string) string {
+// shortLinkCodeIn extracts the `/go/{code}` short code from a link, or fails
+// the test if none is present.
+func shortLinkCodeIn(t *testing.T, link string) string {
 	t.Helper()
-	const marker = "/go/"
-	i := strings.Index(body, marker)
-	if i < 0 {
-		t.Fatalf("expected a /go short link in the message, got: %q", body)
+	_, code, found := strings.Cut(link, "/go/")
+	if !found || code == "" {
+		t.Fatalf("expected a /go short link, got: %q", link)
 	}
-	rest := body[i+len(marker):]
-	if j := strings.IndexAny(rest, " \n\t"); j >= 0 {
-		rest = rest[:j]
-	}
-	if rest == "" {
-		t.Fatalf("empty short code after /go/ in: %q", body)
-	}
-	return rest
+	return code
 }
 
 // assertResolvesToExperience looks the short code up in ShareLink storage and
@@ -205,75 +174,24 @@ func (h *offAppHarness) assertResolvesToExperience(t *testing.T, code string) {
 	}
 }
 
-// TestOffAppFallback_PhoneRecipientGetsSMSWithResolvableLink is the headline
-// case: a deviceless, opted-in, phone-bearing recipient is texted, and the SMS
-// carries a /go link that resolves to the notification's experience.
-func TestOffAppFallback_PhoneRecipientGetsSMSWithResolvableLink(t *testing.T) {
+// TestOffAppFallback_DevicelessRecipientGetsEmailWithResolvableLink is the
+// headline case: a deviceless recipient is emailed, and the email carries a /go
+// link that resolves to the notification's experience.
+func TestOffAppFallback_DevicelessRecipientGetsEmailWithResolvableLink(t *testing.T) {
 	h := newOffAppHarness(t)
 
-	if err := h.notif.NotifyUser(daytime(), h.inviteeID, h.notification); err != nil {
+	if err := h.notif.NotifyUser(context.Background(), h.inviteeID, h.notification); err != nil {
 		t.Fatalf("NotifyUser: %v", err)
 	}
 
-	msgs := h.mockSMS.Messages()
-	if len(msgs) != 1 {
-		t.Fatalf("expected exactly 1 SMS, got %d", len(msgs))
-	}
-	if msgs[0].To != offAppInviteePhone {
-		t.Errorf("SMS to %q, want %q", msgs[0].To, offAppInviteePhone)
-	}
-	if !strings.Contains(msgs[0].Body, "Reply STOP") {
-		t.Errorf("SMS missing STOP/HELP footer: %q", msgs[0].Body)
-	}
-	h.assertResolvesToExperience(t, shortLinkCodeIn(t, msgs[0].Body))
-
-	if got := len(h.mockEmail.Notifications); got != 0 {
-		t.Errorf("expected 0 emails when SMS sends, got %d", got)
-	}
-}
-
-// TestOffAppFallback_OptedOutNumberFallsBackToEmail proves an opted-out phone
-// degrades to email — and the email carries the same resolvable /go link.
-func TestOffAppFallback_OptedOutNumberFallsBackToEmail(t *testing.T) {
-	h := newOffAppHarness(t)
-	if err := smsoptout.RecordOptOut(context.Background(), h.db, offAppInviteePhone); err != nil {
-		t.Fatalf("RecordOptOut: %v", err)
-	}
-
-	if err := h.notif.NotifyUser(daytime(), h.inviteeID, h.notification); err != nil {
-		t.Fatalf("NotifyUser: %v", err)
-	}
-
-	if got := len(h.mockSMS.Messages()); got != 0 {
-		t.Errorf("expected 0 SMS to an opted-out number, got %d", got)
-	}
 	if len(h.mockEmail.Notifications) != 1 {
-		t.Fatalf("expected exactly 1 email fallback, got %d", len(h.mockEmail.Notifications))
+		t.Fatalf("expected exactly 1 email, got %d", len(h.mockEmail.Notifications))
 	}
 	in := h.mockEmail.Notifications[0]
 	if in.ToEmail != offAppInviteeEmail {
 		t.Errorf("email to %q, want %q", in.ToEmail, offAppInviteeEmail)
 	}
 	h.assertResolvesToExperience(t, shortLinkCodeIn(t, in.ActionURL))
-}
-
-// TestOffAppFallback_QuietHoursFallsBackToEmail proves a text that would land
-// during the recipient's quiet hours is sent as email instead.
-func TestOffAppFallback_QuietHoursFallsBackToEmail(t *testing.T) {
-	h := newOffAppHarness(t)
-	denver, _ := time.LoadLocation(offAppDenver)
-	nightCtx := clock.WithSimulationTime(context.Background(), time.Date(2026, 6, 26, 3, 0, 0, 0, denver))
-
-	if err := h.notif.NotifyUser(nightCtx, h.inviteeID, h.notification); err != nil {
-		t.Fatalf("NotifyUser: %v", err)
-	}
-
-	if got := len(h.mockSMS.Messages()); got != 0 {
-		t.Errorf("expected 0 SMS during quiet hours, got %d", got)
-	}
-	if got := len(h.mockEmail.Notifications); got != 1 {
-		t.Errorf("expected exactly 1 email fallback during quiet hours, got %d", got)
-	}
 }
 
 // TestOffAppFallback_DeviceUserGetsPushNotOffApp proves a recipient WITH an
@@ -289,13 +207,10 @@ func TestOffAppFallback_DeviceUserGetsPushNotOffApp(t *testing.T) {
 		t.Fatalf("register device: %v", err)
 	}
 
-	if err := h.notif.NotifyUser(daytime(), h.inviteeID, h.notification); err != nil {
+	if err := h.notif.NotifyUser(context.Background(), h.inviteeID, h.notification); err != nil {
 		t.Fatalf("NotifyUser: %v", err)
 	}
 
-	if got := len(h.mockSMS.Messages()); got != 0 {
-		t.Errorf("device user must not be texted, got %d SMS", got)
-	}
 	if got := len(h.mockEmail.Notifications); got != 0 {
 		t.Errorf("device user must not be emailed off-app, got %d emails", got)
 	}

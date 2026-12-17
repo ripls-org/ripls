@@ -126,15 +126,9 @@ describe('classifySeverity', () => {
   });
 
   test('outbound delivery condition strings → warn', () => {
-    for (const name of [
-      // sms_delivery_failure_rate (#2569), interpolated at 0.10.
-      'SMS delivery failures exceed 10% of messages',
-      // The email counterpart (#2862) will land on the same pattern.
-      'Email delivery failures exceed 5% of sign-in codes',
-    ]) {
-      const p = baseIncident({ condition: { displayName: name } });
-      expect(classifySeverity(p)).toBe('warn');
-    }
+    const name = 'Email delivery failures exceed 5% of sign-in codes';
+    const p = baseIncident({ condition: { displayName: name } });
+    expect(classifySeverity(p)).toBe('warn');
   });
 
   // email_code_delivery_latency (#2862). Matches on /latency/i rather than a

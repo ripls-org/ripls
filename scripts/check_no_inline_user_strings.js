@@ -41,8 +41,6 @@ const ROOT = path.join(__dirname, '..');
 const SCANNED_FILES = [
   'server/notifications/community_subscriber/copy.go',
   'server/notifications/chat_subscriber/copy.go',
-  'server/notifications/off_app_sms.go',
-  'server/services/web/sms_webhook.go',
   // SSR landing handlers (#2090): every visitor-facing string renders
   // through server/l10n. These pass copy as bare string literals to render
   // helpers (not fmt.Sprintf), so PROSE_PATTERN below is what guards them.

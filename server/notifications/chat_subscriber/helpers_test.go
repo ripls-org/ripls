@@ -34,10 +34,6 @@ func (m *mockNotificationService) UnregisterDevice(_ context.Context, _ notifica
 	return nil
 }
 
-func (m *mockNotificationService) SendPhoneOptInWelcome(_ context.Context, _ *models.User) error {
-	return nil
-}
-
 func (m *mockNotificationService) dispatched() []notifRecord {
 	m.mu.Lock()
 	defer m.mu.Unlock()

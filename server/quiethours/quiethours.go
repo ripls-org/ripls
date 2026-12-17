@@ -1,8 +1,6 @@
 // Package quiethours defines the local-time window during which the platform
-// avoids sending time-sensitive notifications (push, SMS). It is the shared,
-// dependency-free home for the window so both the scheduled-notification
-// dispatcher and the real-time notification service can consult it without an
-// import cycle.
+// avoids sending scheduled push notifications. It is a dependency-free home for
+// the window, so any sender can consult it without an import cycle.
 package quiethours
 
 import "time"

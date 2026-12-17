@@ -1,6 +1,6 @@
 // Command notification_examples renders the off-app notification copy for every
 // notification kind, in every locale, as a self-contained HTML review page —
-// phone mockups (push card + SMS bubble) alongside the REAL rendered email HTML
+// a push card mockup alongside the REAL rendered email HTML
 // — so the copy can be reviewed for marketing quality in a realistic context.
 //
 //	go run ./cmd/notification_examples > /tmp/notifications.html && open /tmp/notifications.html
@@ -36,7 +36,7 @@ const (
 )
 
 // kindInvitation is the example kind whose copy uses the cold-contact
-// (not-yet-a-member) SMS and email variants.
+// (not-yet-a-member) email variant.
 const kindInvitation = "invitation"
 
 func samplePayload(eventType string) *models.CommunityEventPayload {
@@ -127,12 +127,11 @@ func sampleEmailExtras(ctx context.Context, loc *l10n.Localizer, kind string, h 
 	}
 }
 
-func invitationContent(m notification_content.Mechanism) notification_content.Content {
+func invitationContent() notification_content.Content {
 	return notification_content.Content{
 		Kind:           kindInvitation,
 		ActorName:      "Alex Rivera",
 		ExperienceName: "Backyard BBQ",
-		Mechanism:      m,
 	}
 }
 
@@ -220,10 +219,8 @@ func renderHTML() string {
 		}
 		fmt.Fprintf(&b, `<h1 class="locale">%s</h1>`, html.EscapeString(locale.label))
 
-		// Cold-contact invitation: the funnel's first touch. Platform card shows
-		// all three surfaces; the host-relay variant is SMS-only (personal text).
-		b.WriteString(card(ctx, mg, loc, locale.lang, "invitation — cold contact (platform)", "An invited contact with no Ripls account yet", invitationContent(notification_content.Platform), heroes))
-		b.WriteString(smsOnlyCard(ctx, loc, "invitation — host-relay (sent from the host's own phone)", invitationContent(notification_content.Relay)))
+		// Cold-contact invitation: the funnel's first touch.
+		b.WriteString(card(ctx, mg, loc, locale.lang, "invitation — cold contact", "An invited contact with no Ripls account yet", invitationContent(), heroes))
 
 		for _, et := range delivered {
 			audience := commsub.RecipientAudienceLabel(eventType(et))
@@ -262,15 +259,11 @@ func eventType(name string) models.CommunityEventType {
 	return models.CommunityEventType(models.CommunityEventType_value[name])
 }
 
-// card renders one notification across all three surfaces: a push card, an SMS
-// bubble, and the real email HTML in an isolated iframe. audience is the
+// card renders one notification on both surfaces: a push card and the real
+// email HTML in an isolated iframe. audience is the
 // who-receives-it label (from community_subscriber.RecipientAudienceLabel).
 func card(ctx context.Context, mg *email.MailgunService, loc *l10n.Localizer, lang, label, audience string, c notification_content.Content, heroes heroSet) string {
 	pushTitle, pushBody := c.PushCopy(ctx, loc)
-	// The cold-contact invitation is the recipient's first platform SMS, so it
-	// carries the STOP/HELP footer; steady-state kinds (already disclosed) omit
-	// it — mirroring the first-message-plus-monthly cadence in production.
-	sms := c.RenderSMS(ctx, loc, goLink, c.Kind == kindInvitation)
 	parts := c.RenderEmail(ctx, loc)
 	summary, heroURL := sampleEmailExtras(ctx, loc, c.Kind, heroes)
 	emailHTML, _, _, _, err := mg.RenderNotification(ctx, email.NotificationEmailInput{
@@ -301,23 +294,12 @@ func card(ctx context.Context, mg *email.MailgunService, loc *l10n.Localizer, la
 	}
 	b.WriteString(`</div>`)
 
-	// SMS
-	fmt.Fprintf(&b, `<div class="surface"><div class="surface-label">SMS</div><div class="bubble">%s</div></div>`,
-		html.EscapeString(sms))
-
 	// Email (real HTML, isolated in an iframe)
 	fmt.Fprintf(&b, `<div class="surface surface-email"><div class="surface-label">Email — subject: <em>%s</em></div><iframe sandbox srcdoc="%s"></iframe></div>`,
 		html.EscapeString(parts.Subject), html.EscapeString(emailHTML))
 
 	b.WriteString(`</div></section>`)
 	return b.String()
-}
-
-// smsOnlyCard renders a single SMS bubble (for the host-relay invite variant).
-func smsOnlyCard(ctx context.Context, loc *l10n.Localizer, label string, c notification_content.Content) string {
-	sms := c.RenderSMS(ctx, loc, goLink, false) // Relay (host-relay) never carries the footer
-	return fmt.Sprintf(`<section class="card"><h2>%s</h2><div class="surfaces"><div class="surface"><div class="surface-label">SMS</div><div class="bubble">%s</div></div></div></section>`,
-		html.EscapeString(label), html.EscapeString(sms))
 }
 
 const htmlHead = `<!doctype html>
@@ -331,7 +313,7 @@ const htmlHead = `<!doctype html>
   .audience { font-size:12px; color:var(--sage); margin:0 0 12px; font-weight:600; }
   .omitted { padding:16px 24px 40px; }
   .omitted ul { columns:2; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; color:var(--muted); }
-  .surfaces { display:grid; grid-template-columns:280px 280px 1fr; gap:20px; align-items:start; }
+  .surfaces { display:grid; grid-template-columns:280px 1fr; gap:20px; align-items:start; }
   .surface-label { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:6px; }
   .surface-label em { text-transform:none; letter-spacing:0; color:var(--ink); font-style:normal; }
   /* Push card */
@@ -341,8 +323,6 @@ const htmlHead = `<!doctype html>
   .push-title { font-weight:650; font-size:14px; }
   .push-body { font-size:13px; color:#3c342e; margin-top:2px; }
   .push-na { color:var(--muted); font-style:italic; box-shadow:none; background:transparent; padding:12px 0; }
-  /* SMS bubble */
-  .bubble { background:#e6e6eb; border-radius:18px; border-bottom-left-radius:5px; padding:10px 14px; font-size:14px; line-height:1.45; white-space:pre-wrap; max-width:260px; }
   /* Email */
   .surface-email iframe { width:100%; height:720px; border:1px solid var(--line); border-radius:10px; background:#fff; }
   @media (max-width:1100px){ .surfaces{ grid-template-columns:1fr; } .surface-email iframe{ height:760px; } }

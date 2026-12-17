@@ -129,7 +129,7 @@ func TestTimeParsingIntegration(t *testing.T) {
 		}
 		providerName = "anthropic"
 	} else if openaiKey != "" {
-		modelName = "gpt-5-mini"
+		modelName = DefaultOpenAIModel
 		provider, err = NewOpenAIProvider(openaiKey, modelName)
 		if err != nil {
 			t.Fatalf("Failed to create OpenAI provider: %v", err)

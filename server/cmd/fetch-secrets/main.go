@@ -16,7 +16,7 @@
 // Usage:
 //
 //	fetch-secrets -project=my-project -dir=/tmp/secrets \
-//	  -optional=twilio-auth-token \
+//	  -optional=google-maps-api-key-server \
 //	  jwt-signing-secret \
 //	  github-app-private-key=github-app-private-key-base64
 //

@@ -32,12 +32,6 @@ type Service interface {
 	// with device service). A registration that does not exist is not an
 	// error.
 	UnregisterDevice(ctx context.Context, target Target) error
-
-	// SendPhoneOptInWelcome sends the one-time opt-in confirmation ("welcome")
-	// text to a user's freshly verified phone via the platform SMS/RCS channel.
-	// Sent on first opt-in only (PhoneRegister) and best-effort: callers must not
-	// block registration on the result.
-	SendPhoneOptInWelcome(ctx context.Context, user *models.User) error
 }
 
 // Target identifies the app instance a notification is addressed to.
@@ -101,7 +95,6 @@ type service struct {
 	providers   map[models.DevicePlatform]Provider
 	storage     *storage.ProtoSQLStorage
 	offAppEmail OffAppEmailConfig
-	sms         SMSChannel
 	shareLinks  ShareLinkResolver
 }
 
@@ -155,9 +148,8 @@ func (s *service) NotifyUser(ctx context.Context, userID string, notification *m
 	}
 
 	if len(devices) == 0 {
-		// No active app device: fall back to an off-app channel, chosen by the
-		// recipient's handle (SMS for a phone, email otherwise). dispatchOffApp
-		// is best-effort and logs/counts every outcome itself.
+		// No active app device: fall back to email. dispatchOffApp is
+		// best-effort and logs every outcome itself.
 		s.dispatchOffApp(ctx, userID, notification)
 		return nil
 	}

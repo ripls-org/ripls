@@ -92,4 +92,4 @@ giveaway does not auto-select a recipient.
 - The seeded provisional user is `claimed` by the new account (history merged).
 - A **transfer** exists for the gear with the guest as recipient (a loan is auto-selected to
   `RECIPIENT_SELECTED`; a giveaway sits at `INTEREST_EXPRESSED` awaiting the owner's choice).
-- No platform SMS was sent (OTP via the emulator in tests; real Firebase phone auth in prod).
+- The verification code is the only text message (the emulator in tests; real Firebase phone auth in prod).

@@ -106,10 +106,6 @@ func (f *fakeNotifService) UnregisterDevice(_ context.Context, _ notifications.T
 	return nil
 }
 
-func (f *fakeNotifService) SendPhoneOptInWelcome(_ context.Context, _ *models.User) error {
-	return nil
-}
-
 type fixedDispatcher struct {
 	name           string
 	canHandleAll   bool

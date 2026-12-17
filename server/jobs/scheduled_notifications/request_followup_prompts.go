@@ -301,7 +301,7 @@ func (d *RequestFollowupDispatcher) Render(ctx context.Context, row *models.Sche
 	// day count lives only in the row's offset, and the payload has no field
 	// for it, so the off-app renderers could not reproduce the sentence. One
 	// wording that every surface can render beats a push-only wording that
-	// leaves SMS and email with nothing (#2896).
+	// leaves email with nothing (#2896).
 	return notification_content.SystemNotification(ctx, locale, &models.CommunityEventPayload{
 		CommunityId:  communityID,
 		EventType:    "REQUEST_FOLLOWUP_PROMPT",

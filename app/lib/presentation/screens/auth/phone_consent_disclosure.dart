@@ -5,49 +5,19 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets/accessibility/tappable.dart';
 
-/// What brought the guest to the phone step. Selects the consent
-/// disclosure's lead-in — the categories of message the user is opting into
-/// — so a help-request landing doesn't lead with "event invites". Only that
-/// lead-in varies; the A2P compliance body is identical for every value.
-enum PhoneConsentContext {
-  /// An event invite (the SSR "I'm in" / "Maybe" path).
-  event,
-
-  /// A help-request landing (offering to help with a request).
-  request,
-
-  /// An item landing (borrowing or claiming shared gear).
-  item,
-
-  /// A plain community invite, login, or add-a-phone — no single item or
-  /// event framed the visit.
-  community,
-}
-
-/// The SMS opt-in consent disclosure shown beneath the **Send Code** button on
-/// the phone-entry step. Renders the A2P 10DLC consent text plus the Terms of
-/// Service and Privacy Policy links that RCS carrier review requires on the
-/// same screen as the opt-in (#2492). The compliance body is mirrored on the
-/// deployment's hosted opt-in proof; only the lead-in naming the message
-/// categories varies, by [entryContext]. The links open externally so the
-/// in-progress phone-entry flow isn't lost.
+/// The notice beneath the **Send Code** button on the phone-entry step: a
+/// verification text is coming, carrier rates may apply, and links to the Terms
+/// of Service and Privacy Policy. The links open externally so the in-progress
+/// phone-entry flow isn't lost.
 ///
 /// The two link targets are build-time config (#2953). A deployment that
-/// supplies neither renders the consent text without links — which is what a
-/// carrier A2P registration will fail on, so supply them before shipping SMS.
+/// supplies neither renders the text without links.
 ///
 /// Extracted from `PhoneAuthScreen` to keep that file under the dart-size limit.
 class PhoneConsentDisclosure extends StatelessWidget {
-  const PhoneConsentDisclosure({
-    super.key,
-    required this.entryContext,
-    String? termsUrl,
-    String? privacyUrl,
-  })  : _termsUrl = termsUrl,
+  const PhoneConsentDisclosure({super.key, String? termsUrl, String? privacyUrl})
+      : _termsUrl = termsUrl,
         _privacyUrl = privacyUrl;
-
-  /// The entry point that brought the user here.
-  final PhoneConsentContext entryContext;
 
   final String? _termsUrl;
   final String? _privacyUrl;
@@ -59,16 +29,6 @@ class PhoneConsentDisclosure extends StatelessWidget {
   /// Where the Privacy link points. Falls back to this build's `PRIVACY_URL`
   /// dart-define; empty means no link.
   String get privacyUrl => _privacyUrl ?? Environment.privacyUrl;
-
-
-  /// The message categories this entry point is opting the user into.
-  String _updates(BuildContext context) => switch (entryContext) {
-    PhoneConsentContext.event => context.l10n.phoneAuthConsentUpdatesEvent,
-    PhoneConsentContext.request => context.l10n.phoneAuthConsentUpdatesRequest,
-    PhoneConsentContext.item => context.l10n.phoneAuthConsentUpdatesItem,
-    PhoneConsentContext.community =>
-      context.l10n.phoneAuthConsentUpdatesCommunity,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +72,7 @@ class PhoneConsentDisclosure extends StatelessWidget {
     return Column(
       children: [
         Text(
-          context.l10n.phoneAuthConsent(_updates(context)),
+          context.l10n.phoneAuthConsent,
           style: mutedStyle,
           textAlign: TextAlign.center,
         ),

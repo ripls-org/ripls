@@ -74,7 +74,7 @@ The ripls server is a Go-based HTTP/JSON API built on Connect-Go (gRPC-compatibl
 
 - `server/storage/`: Proto-SQL database abstraction
 - `server/auth/`: User management, JWT tokens, OIDC
-- `server/notifications/`: Push notifications (FCM) plus off-app channels (email, SMS)
+- `server/notifications/`: Push notifications (FCM) plus the off-app email channel
 - `server/email/`: Email delivery (Mailgun)
 - `server/location/`: Geocoding and place search (Google Maps Platform)
 - `server/ai/`: AI providers for image analysis (Gemini/Vertex AI)

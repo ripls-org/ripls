@@ -107,14 +107,6 @@ type Service struct {
 	contentSub        fs.FS  // For existence checks before falling through.
 	unsubscribeSecret []byte // HMAC key verifying off-app-email unsubscribe links.
 
-	// smsAuthToken is the Twilio account auth token used to verify the
-	// X-Twilio-Signature on both inbound Twilio POSTs: the STOP/HELP/START
-	// opt-out webhook (/sms/webhook) and the outbound delivery status callback
-	// (/sms/status). Empty when platform SMS is disabled, which disables
-	// signature verification (acceptable only in dev/local — production must set
-	// it).
-	smsAuthToken string
-
 	// emailWebhookSigningKey is the Mailgun *webhook signing key* — a distinct
 	// secret from the API key used to send — verifying the HMAC on delivery
 	// events posted to /email/status. Empty disables the endpoint (it rejects
@@ -141,13 +133,6 @@ func (s *Service) SetBranding(b branding.Config) {
 // everything rather than trusting unsigned payloads.
 func (s *Service) SetEmailWebhookSigningKey(key string) {
 	s.emailWebhookSigningKey = key
-}
-
-// SetSMSAuthToken wires the Twilio account auth token used to verify inbound
-// Twilio webhook + status-callback signatures. Called at startup only when
-// platform SMS credentials are present; left empty otherwise.
-func (s *Service) SetSMSAuthToken(token string) {
-	s.smsAuthToken = token
 }
 
 // New creates a new web service for serving dynamic HTML pages. unsubscribeSecret

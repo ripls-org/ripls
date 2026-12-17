@@ -213,7 +213,7 @@
   "phoneAuthAddTitle": "Add your phone number",
   "@phoneAuthAddTitle": { "description": "Title when adding a phone number to the already signed-in account from profile settings." },
 
-  "phoneAuthAddSubtitle": "Sign in faster next time, and get text reminders.",
+  "phoneAuthAddSubtitle": "Sign in faster next time.",
   "@phoneAuthAddSubtitle": { "description": "Supporting copy under the add-phone title explaining the benefit." },
 
   "phoneAuthAddedSuccess": "Phone number added",
@@ -252,24 +252,8 @@
   "phoneAuthSendCode": "Send Code",
   "@phoneAuthSendCode": { "description": "Button to send OTP verification code" },
 
-  "phoneAuthConsent": "By clicking Send Code, you agree to receive {updates} from Ripls. Message frequency varies. Msg & data rates may apply. Reply STOP to cancel, HELP for help.",
-  "@phoneAuthConsent": {
-    "description": "SMS consent disclosure shown directly below the Send Code button on the phone-entry step. Submitting the number is the user's A2P 10DLC opt-in. Only the {updates} lead-in varies — it names what the guest is actually signing up for at this entry point (see phoneAuthConsentUpdates*); everything after it is the fixed compliance body, mirrored on the hosted opt-in proof at ripls.org/sms-opt-in.html — keep them in sync.",
-    "placeholders": { "updates": { "type": "String" } }
-  },
-
-  "phoneAuthConsentUpdatesEvent": "event invites and community updates",
-  "@phoneAuthConsentUpdatesEvent": { "description": "Lead-in for phoneAuthConsent when the guest arrived from an event invite. Names the message categories they are opting into." },
-
-  "phoneAuthConsentUpdatesRequest": "help requests and community updates",
-  "@phoneAuthConsentUpdatesRequest": { "description": "Lead-in for phoneAuthConsent when the guest arrived from a help-request landing (offering to help with a request)." },
-
-  "phoneAuthConsentUpdatesItem": "item updates and community updates",
-  "@phoneAuthConsentUpdatesItem": { "description": "Lead-in for phoneAuthConsent when the guest arrived from an item landing (borrowing or claiming a shared item)." },
-
-  "phoneAuthConsentUpdatesCommunity": "community updates",
-  "@phoneAuthConsentUpdatesCommunity": { "description": "Lead-in for phoneAuthConsent on the plain community-invite, login, and add-a-phone entry points, where no single item or event framed the visit." },
-
+  "phoneAuthConsent": "We'll text you a code to verify your number. Msg & data rates may apply.",
+  "@phoneAuthConsent": { "description": "Shown directly below the Send Code button on the phone-entry step, above the Terms and Privacy links. The verification code is the only text message the user gets." },
 
   "emailAuthEnterEmail": "Enter your email address",
   "@emailAuthEnterEmail": { "description": "Label for the address field on the first step of email code sign-in." },
@@ -1993,6 +1977,8 @@
   },
   "shareSheetInvitePeople": "Invite people",
   "@shareSheetInvitePeople": { "description": "Share sheet action: invite individual people to the item" },
+  "inviteMembersNotOnRipls": "They're not on Ripls yet. Share the link to invite them.",
+  "@inviteMembersNotOnRipls": { "description": "Toast in the invite-people picker when the host picks or types someone with no Ripls account. The share sheet underneath has the link to send." },
   "shareSheetInviteCommunity": "Share to communities",
   "@shareSheetInviteCommunity": { "description": "Share sheet action: share the item with whole communities. Verb matches the 'Shared to …' toast — people are invited, items are shared (#2724)" },
 

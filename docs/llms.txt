@@ -14,7 +14,7 @@
 
 ## architecture
 
-- ⚓ [independence.md](independence.md): Design intent that Ripls stands on its own — how to judge any outside service, SDK or vendor before adding one, what is acceptable when a platform leaves no choice, and the inventory of services still depended on with the issue tracking each way out. — lens: architecture · globs: go.mod, app/pubspec.yaml, infra/**, terraform/** · triggers: third-party, vendor, saas, external-service, dependency, self-host, provider, sdk, lock-in, independence, firebase, twilio, google
+- ⚓ [independence.md](independence.md): Design intent that Ripls stands on its own — how to judge any outside service, SDK or vendor before adding one, what is acceptable when a platform leaves no choice, and the inventory of services still depended on with the issue tracking each way out. — lens: architecture · globs: go.mod, app/pubspec.yaml, infra/**, terraform/** · triggers: third-party, vendor, saas, external-service, dependency, self-host, provider, sdk, lock-in, independence, firebase, google
 
 ## client
 
@@ -165,7 +165,6 @@
 ## notifications
 
 - [push_notifications.md](push_notifications.md): Push-notification-only architecture for community updates — provider-agnostic NotificationService (FCM/APNs/test), strongly-typed proto payloads, targeted recipients, device-token management, deep linking with tap→navigate recovery, and the Flutter FCM hand... — lens: domain, client, server · globs: server/notifications/**, server/services/device/**, server/services/community/notification_prefs.go, app/lib/services/fcm_service.dart, app/lib/services/notification_route_replayer.dart · triggers: push-notification, fcm, apns, device-token, deep-link, deep-link-recovery, notify, notification-payload
-- [sms_notifications.md](sms_notifications.md): Platform-originated SMS — the thin Twilio provider behind the SMSSender seam, the off-app SMS channel for deviceless recipients, the per-number opt-out store, the STOP/HELP/START webhook, the outbound delivery status-callback handler, l10n copy, the secret/... — lens: server, domain · globs: server/notifications/sms/**, server/notifications/off_app_sms.go, server/notifications/off_app_email.go, server/smsoptout/**, server/quiethours/**, server/services/web/sms_webhook.go, server/services/web/sms_status.go · triggers: sms, text-message, twilio, opt-out, stop-help-start, a2p, 10dlc, messaging-service, platform-sms
 
 ## planning
 

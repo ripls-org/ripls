@@ -25,7 +25,7 @@ const (
 // streamTimeout returns the maximum wall-clock duration a streaming AI call
 // should be allowed to run before the client cancels the context. Matches
 // model families by substring because exact model IDs change often (e.g.,
-// "gpt-5-mini" vs "gpt-5-mini-2026-03-01") but family naming is stable.
+// "gpt-5.4-nano" vs "gpt-5.4-nano-2026-03-17") but family naming is stable.
 // isImageCall must be true for *FromImage and DetectGear* streaming methods;
 // those calls consistently take 2–3× longer than text-mode calls on the same
 // model and require a separate, larger budget.
@@ -46,15 +46,6 @@ func streamTimeout(provider ProviderType, model string, isImageCall bool) time.D
 		return 45 * time.Second
 
 	case ProviderTypeOpenAI:
-		if strings.Contains(m, "gpt-5-mini") {
-			if isImageCall {
-				// Image analysis takes consistently longer than text. 150s gives
-				// 2× headroom over the observed text ceiling of 75s.
-				return 150 * time.Second
-			}
-			// Text median ~20s, p95 ~30s. 75s absorbs the tail.
-			return 75 * time.Second
-		}
 		// gpt-5.4-nano and similar nano-class: text median ~1.2s, p95 ~3s.
 		if strings.Contains(m, "nano") {
 			if isImageCall {
@@ -62,7 +53,7 @@ func streamTimeout(provider ProviderType, model string, isImageCall bool) time.D
 			}
 			return 15 * time.Second
 		}
-		// Unknown OpenAI model: assume mini-class latency.
+		// Everything else, including DefaultOpenAIModel: a generous budget.
 		if isImageCall {
 			return 120 * time.Second
 		}

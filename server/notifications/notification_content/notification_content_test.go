@@ -48,9 +48,6 @@ func TestFromCommunityEvent_KindMapping(t *testing.T) {
 			if c.ActorName != "Sam Rivera" || c.ExperienceName != "Backyard BBQ" {
 				t.Errorf("names not propagated: %+v", c)
 			}
-			if c.Mechanism != Platform {
-				t.Errorf("Mechanism = %v, want Platform (default)", c.Mechanism)
-			}
 		})
 	}
 }
@@ -139,97 +136,6 @@ func TestFromCommunityEvent_ExperienceUpdatedSplit(t *testing.T) {
 				t.Errorf("Kind = %q, want %q", c.Kind, tt.wantKind)
 			}
 		})
-	}
-}
-
-// TestRenderSMS_Platform asserts the platform SMS is branded, carries the
-// STOP/HELP footer, and ends with the CTA + link.
-func TestRenderSMS_Platform(t *testing.T) {
-	loc := enLoc(t)
-	c := Content{
-		Kind:           "experience_rsvp_yes",
-		ActorName:      "Sam",
-		ExperienceName: "Backyard BBQ",
-		Mechanism:      Platform,
-	}
-	out := c.RenderSMS(context.Background(), loc, "https://example.com/go/abc", true)
-
-	if !strings.HasPrefix(out, "Ripls:") {
-		t.Errorf("platform SMS must start with brand prefix; got:\n%s", out)
-	}
-	for _, want := range []string{"Sam", "Backyard BBQ", "Reply STOP", "https://example.com/go/abc"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("platform SMS missing %q; got:\n%s", want, out)
-		}
-	}
-	// CTA + link is the last line.
-	if !strings.HasSuffix(out, "https://example.com/go/abc") {
-		t.Errorf("platform SMS must end with the link; got:\n%s", out)
-	}
-}
-
-// TestRenderSMS_OptOutGating asserts the STOP/HELP footer is present only when
-// includeOptOut is true (the first message and then ~monthly), but the brand
-// prefix, message, and link are always present.
-func TestRenderSMS_OptOutGating(t *testing.T) {
-	loc := enLoc(t)
-	c := Content{Kind: "experience_rsvp_yes", ActorName: "Sam", ExperienceName: "Backyard BBQ", Mechanism: Platform}
-
-	with := c.RenderSMS(context.Background(), loc, "https://example.com/go/abc", true)
-	without := c.RenderSMS(context.Background(), loc, "https://example.com/go/abc", false)
-
-	if !strings.Contains(with, "Reply STOP") {
-		t.Errorf("includeOptOut=true should carry the footer; got:\n%s", with)
-	}
-	if strings.Contains(without, "STOP") {
-		t.Errorf("includeOptOut=false must omit the footer; got:\n%s", without)
-	}
-	// Brand prefix, entity, and link survive regardless of the footer.
-	for _, out := range []string{with, without} {
-		for _, want := range []string{"Ripls:", "Backyard BBQ", "https://example.com/go/abc"} {
-			if !strings.Contains(out, want) {
-				t.Errorf("SMS missing %q; got:\n%s", want, out)
-			}
-		}
-	}
-}
-
-// TestRenderSMS_Relay asserts the host-relayed text drops the brand prefix and
-// the STOP/HELP footer — it reads as a personal message.
-func TestRenderSMS_Relay(t *testing.T) {
-	loc := enLoc(t)
-	c := Content{
-		Kind:           "invitation",
-		ActorName:      "Sam",
-		ExperienceName: "Backyard BBQ",
-		Mechanism:      Relay,
-	}
-	// Even with includeOptOut=true, Relay drops the footer (and brand prefix).
-	out := c.RenderSMS(context.Background(), loc, "https://example.com/go/abc", true)
-
-	if strings.HasPrefix(out, "Ripls:") {
-		t.Errorf("relay SMS must NOT carry the brand prefix; got:\n%s", out)
-	}
-	if strings.Contains(out, "STOP") {
-		t.Errorf("relay SMS must NOT carry the STOP/HELP footer; got:\n%s", out)
-	}
-	if !strings.Contains(out, "https://example.com/go/abc") {
-		t.Errorf("relay SMS should still carry the link; got:\n%s", out)
-	}
-}
-
-// TestRenderSMS_NoLink asserts an empty link omits the CTA line entirely.
-func TestRenderSMS_NoLink(t *testing.T) {
-	loc := enLoc(t)
-	c := Content{Kind: "default", ActorName: "Sam", CommunityName: "The Block", Mechanism: Platform}
-	out := c.RenderSMS(context.Background(), loc, "", true)
-
-	if strings.Contains(out, "http") {
-		t.Errorf("SMS with no link must not contain a URL; got:\n%s", out)
-	}
-	// The default CTA verb ("View at") must not dangle without a link.
-	if strings.Contains(out, "View at") {
-		t.Errorf("SMS with no link must omit the CTA verb; got:\n%s", out)
 	}
 }
 

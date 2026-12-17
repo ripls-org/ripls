@@ -353,7 +353,6 @@ func DefaultStorageTypes() []TypeConfig {
 		{MessageType: &models.ProvisionalUser{}, TableName: "provisional_user"},
 		{MessageType: &models.InviteConsent{}, TableName: "invite_consent"},
 		{MessageType: &models.EmailSuppression{}, TableName: "email_suppression"},
-		{MessageType: &models.SmsOptOut{}, TableName: "sms_opt_out"},
 		{MessageType: &models.SuppressedKnownFor{}, TableName: "suppressed_known_for"},
 		{MessageType: &models.StoredNudge{}, TableName: "stored_nudge"},
 		{MessageType: &models.StoredESMPrompt{}, TableName: "stored_esm_prompt"},
@@ -759,8 +758,5 @@ func schemaIndexStatements() []string {
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_share_link_inviter_transfer ON "share_link" (inviter_id, transfer_id) WHERE transfer_id <> '' AND is_revoked = false AND (deleted_deleted_at_unix_sec IS NULL OR deleted_deleted_at_unix_sec = 0)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_share_link_inviter_request ON "share_link" (inviter_id, request_id) WHERE request_id <> '' AND is_revoked = false AND (deleted_deleted_at_unix_sec IS NULL OR deleted_deleted_at_unix_sec = 0)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_share_link_inviter_experience ON "share_link" (inviter_id, experience_id) WHERE experience_id <> '' AND is_revoked = false AND (deleted_deleted_at_unix_sec IS NULL OR deleted_deleted_at_unix_sec = 0)`,
-		// One text-message preference row per number (#2492), looked up
-		// before every platform text send and on each STOP/START webhook.
-		`CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_opt_out_phone ON "sms_opt_out" (phone_number)`,
 	}
 }

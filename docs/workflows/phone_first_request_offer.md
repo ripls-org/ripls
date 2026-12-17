@@ -86,4 +86,4 @@ the **Firebase Auth Emulator** (deterministic OTP). The host's request is RPC-se
 - The guest is a real `AUTH_METHOD_PHONE` user and a member of the request's community.
 - The seeded provisional user is `claimed` by the new account (history merged).
 - The request has a **RequestOffer** from the guest and transitions `ACTIVE → OFFERS_RECEIVED`.
-- No platform SMS was sent (OTP via the emulator in tests; real Firebase phone auth in prod).
+- The verification code is the only text message (the emulator in tests; real Firebase phone auth in prod).

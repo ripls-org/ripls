@@ -1,5 +1,5 @@
 // Package notification_content renders a notification's copy for every delivery
-// surface (push, SMS, email) from one uniform, surface-agnostic descriptor
+// surface (push, email) from one uniform, surface-agnostic descriptor
 // (Content).
 //
 // # One sentence, adornments per surface
@@ -8,9 +8,9 @@
 // — that names its entity inline ("Sam is attending Backyard BBQ"). Every
 // surface renders that sentence. What differs is only what each one adds around
 // it: push prepends a short category title (notif.community_event.{kind}.title,
-// via PushCopy) because the OS shows two lines; SMS and email append a
-// call-to-action on the link ("Manage RSVPs at https://ripls.app/go/…") because
-// they have no app context to navigate from.
+// via PushCopy) because the OS shows two lines; email adds a call-to-action
+// button on the link ("Manage RSVPs") because it has no app context to navigate
+// from.
 //
 // This package previously held a second copy of that sentence per kind, and the
 // two drifted: the same event was "wants to borrow your Tent" on push and "is
@@ -18,7 +18,7 @@
 // by their title ("is starting now") that made no sense on a surface with no
 // title. Worse, a notification whose producer wrote its copy inline had a push
 // sentence and no off-app one at all, so it fell through to the generic default
-// line and texted people "Ripls:  posted an update in " (#2896).
+// line and sent people "  posted an update in " (#2896).
 //
 // Two invariants keep that from recurring. Every event type that can reach a
 // recipient maps to a kind — see registry.go, whose test fails the build
@@ -41,23 +41,6 @@ import (
 	"go.ripls.org/ripls/server/l10n"
 )
 
-// Mechanism is how an SMS is delivered, which changes its framing.
-type Mechanism int
-
-const (
-	// Platform — the message is sent from the Ripls 10DLC long code, so it brands
-	// itself ("Ripls:") on every message. The STOP/HELP opt-out footer is gated
-	// by RenderSMS's includeOptOut: it rides the recipient's first platform SMS
-	// and then only ~monthly (notifications.shouldDiscloseOptOut). The keywords
-	// are honored centrally regardless of the rendered text, so the footer is a
-	// copy/compliance-reminder decision, not a functional one. RCS will drop it
-	// entirely (#2573).
-	Platform Mechanism = iota
-	// Relay — the host sends it from their own phone (host-relayed invite). It
-	// reads as a personal text: no "Ripls:" prefix, no STOP/HELP.
-	Relay
-)
-
 // Content is the uniform, surface-agnostic description of one notification.
 // Off-app senders build it from the CommunityEventPayload (the subscriber
 // resolved the names when the notification was built); the renderers compose
@@ -76,14 +59,11 @@ type Content struct {
 	ExperienceID string
 	GearID       string
 	RequestID    string
-
-	Mechanism Mechanism
 }
 
 // FromCommunityEvent builds Content from a community-event notification payload.
 // The names were populated by the producer at build time, so this does no DB
-// work. Mechanism defaults to Platform (the off-app dispatcher's case); the
-// host-relay invite path sets Relay explicitly.
+// work.
 //
 // ctx is used only for the unmapped-event-type warning (see kindForEventType).
 func FromCommunityEvent(ctx context.Context, p *models.CommunityEventPayload) Content {
@@ -150,7 +130,6 @@ func FromCommunityEvent(ctx context.Context, p *models.CommunityEventPayload) Co
 		ExperienceID:     p.GetExperienceId(),
 		GearID:           p.GetGearId(),
 		RequestID:        p.GetRequestId(),
-		Mechanism:        Platform,
 	}
 }
 
@@ -233,46 +212,6 @@ func (c Content) cta(ctx context.Context, loc *l10n.Localizer) string {
 	return loc.T(ctx, "notif.offapp."+c.Kind+".cta", c.params(ctx, loc))
 }
 
-// RenderSMS composes the outbound text:
-//
-//	Ripls: {message}
-//
-//	Reply STOP to opt out, HELP for help.   (only when includeOptOut)
-//
-//	{cta} {link}
-//
-// The Relay mechanism (host-relayed invite) drops the "Ripls:" brand prefix and
-// the STOP/HELP footer — it's a personal text from the host's own number.
-//
-// includeOptOut gates the STOP/HELP footer on a Platform message: the dispatcher
-// passes true for the recipient's first platform SMS and then only ~monthly (see
-// notifications.shouldDiscloseOptOut). The keywords are honored centrally
-// regardless of the text, so the footer is a copy/compliance-reminder decision,
-// not a functional one. Relay never carries it. link may be empty, in which case
-// the CTA line is omitted.
-func (c Content) RenderSMS(ctx context.Context, loc *l10n.Localizer, link string, includeOptOut bool) string {
-	var b strings.Builder
-
-	if c.Mechanism == Platform {
-		b.WriteString(loc.T(ctx, "sms.brand_prefix", nil))
-		b.WriteString(" ")
-	}
-	b.WriteString(c.message(ctx, loc))
-
-	if c.Mechanism == Platform && includeOptOut {
-		b.WriteString("\n\n")
-		b.WriteString(loc.T(ctx, "sms.optout", nil))
-	}
-
-	if link != "" {
-		b.WriteString("\n\n")
-		b.WriteString(c.cta(ctx, loc))
-		b.WriteString(" ")
-		b.WriteString(link)
-	}
-	return b.String()
-}
-
 // EmailParts is the surface-specific copy for the off-app email — the subject,
 // the heading/body sentence, and the CTA button label — all derived from the
 // same Content. The caller wraps these in the branded shell.
@@ -300,14 +239,14 @@ func (c Content) RenderEmail(ctx context.Context, loc *l10n.Localizer) EmailPart
 // every other surface renders.
 //
 // This is the "one sentence, adornments per surface" shape — the sentence is
-// written once and push adds a category title where SMS and email add a link
-// CTA. Producers of system-generated notifications call it instead of composing
+// written once and push adds a category title where email adds a link CTA.
+// Producers of system-generated notifications call it instead of composing
 // their own fmt.Sprintf copy, which is what left those notifications with no
 // off-app copy at all (#2896).
 func (c Content) PushCopy(ctx context.Context, loc *l10n.Localizer) (title, body string) {
 	if c.Kind == "invitation" {
 		// The cold invite goes to someone who is not a user yet — there is no
-		// device to push to, only SMS or email.
+		// device to push to, only email.
 		return "", ""
 	}
 	p := c.params(ctx, loc)

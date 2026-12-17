@@ -170,6 +170,14 @@ func InitializePostgreSQLDatabase(ctx context.Context, connectionString string, 
 		return nil, err
 	}
 
+	// Drop the table and column left by the removed text-message channel
+	// (#113). Idempotent — no-op once both are gone. The helper can be
+	// removed once every environment has started with it at least once.
+	if err := storage.DropSMSOptOutData(context.Background()); err != nil {
+		storage.Close()
+		return nil, err
+	}
+
 	// Register the per-write auto-sync for every denormalized TEXT[]
 	// column. Required on every server start regardless of schema
 	// state — without it, Insert / Update of these types leaves

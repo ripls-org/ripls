@@ -269,7 +269,7 @@ func (s *Service) experienceHasActiveCommunity(
 }
 
 // pollNudgePayload builds the reminder's payload. Copy comes from the poll's
-// kind in the shared catalog, so push, SMS and email render one sentence that
+// kind in the shared catalog, so push and email render one sentence that
 // names the plan — the old push body ("The organizer is waiting on your pick.")
 // named nothing, which left an off-app recipient with no way to tell which plan
 // wanted them (#2896).

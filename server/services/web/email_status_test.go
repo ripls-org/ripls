@@ -136,8 +136,7 @@ func TestEmailStatusWebhook_RejectsBadSignature(t *testing.T) {
 	}
 }
 
-// No configured key means reject, not accept-everything. This is the opposite
-// of the SMS callbacks' fail-open default, and deliberately so.
+// No configured key means reject, not accept-everything.
 func TestEmailStatusWebhook_RejectsWhenNoKeyConfigured(t *testing.T) {
 	svc := serviceWithKey("")
 	event := `{"event":"delivered","recipient":"someone@example.com"}`

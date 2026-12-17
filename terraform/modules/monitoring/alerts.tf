@@ -295,132 +295,6 @@ resource "google_monitoring_alert_policy" "server_logs_absent" {
   }
 }
 
-# Outbound SMS delivery failure fraction (#2569).
-#
-# Numerator and denominator both come from sms_delivery_outcomes, filtered by
-# the message_status label, so the ratio's labels always join — the same intent
-# as rpc_error_rate above.
-#
-# **Not** PromQL, unlike rpc_error_rate, and the difference is forced rather
-# than stylistic. Cloud Monitoring validates a PromQL condition against the
-# Prometheus series catalog, which a log-based metric only enters once it has
-# received a data point — and log-based metrics do not backfill. rpc_error_rate
-# gets away with it because RPC traffic is constant, so its series exists within
-# moments of the metric. Platform SMS is flag-off in prod (`-platform-sms-enabled`,
-# see docs/sms_notifications.md), so `user_sms_delivery_outcomes_prod` has no
-# series at all and a PromQL policy is rejected outright:
-#
-#   Error 400: The following PromQL metric(s) are invalid:
-#   logging_googleapis_com:user_sms_delivery_outcomes_prod
-#
-# A condition_threshold validates against the *metric descriptor*, which exists
-# the moment terraform creates the metric. That is the same construction
-# dependency_health_failures uses over its log-based metric, and it means the
-# alert can be in place before the channel it watches is ever switched on —
-# which is the point, since the first real SMS traffic is exactly when a
-# deliverability problem would appear unwatched.
-#
-# Applying this to a *fresh* environment takes two passes. The descriptor is
-# created seconds before the policy that references it, and Cloud Monitoring has
-# not registered it yet, so the first apply fails on the policy with the metric
-# already created. depends_on does not help — the ordering is right, the
-# propagation is what lags. Re-running the apply succeeds. Nothing to fix here;
-# it is worth knowing before treating the first failure as a config error.
-#
-# The two conditions are combined with AND, not OR, because the second one is
-# the min-volume floor rather than an independent trigger. Platform SMS is
-# low-volume by design, so without a floor a single undelivered message in an
-# otherwise quiet half-hour is a 100% failure rate and pages someone about
-# nothing. A native ratio threshold cannot express "and at least N failures" in
-# one condition, so the floor is its own condition and both must be in violation
-# at once. Set so a lone failure cannot fire; two inside the window can.
-#
-# Condition naming: cloud_functions/src/gcpAlertsHandler.ts substring-matches
-# the CONDITION display name to decide page-vs-warn, and an unmatched name
-# classifies as "unknown" — which routes as a per-incident issue with no
-# claude-fix, the misclassified state #2622 found. **Both** condition names below
-# have to match, since either may be the one named on an incident; both contain
-# "delivery failures", which the WARN pattern added alongside this policy
-# matches, and the classifier's unit tests pin the ratio string.
-resource "google_monitoring_alert_policy" "sms_delivery_failure_rate" {
-  project      = var.project_id
-  display_name = "SMS Delivery Failures High - ${var.service_name}"
-  combiner     = "AND"
-  severity     = "WARNING"
-
-  conditions {
-    display_name = "SMS delivery failures exceed ${var.sms_delivery_failure_rate_threshold * 100}% of messages"
-
-    condition_threshold {
-      filter             = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.sms_delivery_outcomes.name}\" AND resource.type=\"${local.log_resource_type}\" AND metric.labels.message_status=monitoring.regex.full_match(\"failed|undelivered\")"
-      denominator_filter = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.sms_delivery_outcomes.name}\" AND resource.type=\"${local.log_resource_type}\""
-      comparison         = "COMPARISON_GT"
-      threshold_value    = var.sms_delivery_failure_rate_threshold
-      duration           = "900s"
-
-      aggregations {
-        alignment_period     = "1800s"
-        per_series_aligner   = "ALIGN_DELTA"
-        cross_series_reducer = "REDUCE_SUM"
-      }
-
-      denominator_aggregations {
-        alignment_period     = "1800s"
-        per_series_aligner   = "ALIGN_DELTA"
-        cross_series_reducer = "REDUCE_SUM"
-      }
-    }
-  }
-
-  conditions {
-    display_name = "SMS delivery failures above the minimum volume floor"
-
-    condition_threshold {
-      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.sms_delivery_outcomes.name}\" AND resource.type=\"${local.log_resource_type}\" AND metric.labels.message_status=monitoring.regex.full_match(\"failed|undelivered\")"
-      comparison      = "COMPARISON_GT"
-      threshold_value = var.sms_delivery_failure_min_count
-      duration        = "900s"
-
-      aggregations {
-        alignment_period     = "1800s"
-        per_series_aligner   = "ALIGN_DELTA"
-        cross_series_reducer = "REDUCE_SUM"
-      }
-    }
-  }
-
-  notification_channels = local.notification_channel_ids
-
-  documentation {
-    content   = <<-EOT
-      More than ${var.sms_delivery_failure_rate_threshold * 100}% of outbound SMS
-      on ${var.service_name} reached a terminal failure, sustained for 15 minutes.
-
-      **Service:** ${var.service_name}
-      **Environment:** ${var.environment}
-
-      **Triage — start with the `twilio_code` label, which names the fix:**
-      1. **30007** — carrier filtering. Content or sender reputation is being
-         blocked upstream; a campaign/content change is the remedy, not a retry.
-      2. **21610** — the recipient opted out via STOP. Expected in small
-         numbers; a spike means we are sending to people who have left.
-      3. **30003 / 30005** — unreachable or unknown handset. Usually stale
-         phone numbers rather than a platform fault.
-      4. Delivery logs: https://console.cloud.google.com/logs/query;query=jsonPayload.operation%3D%22SMSStatusCallback%22?project=${var.project_id}
-
-      A broad spike across every code points at Twilio or the Messaging Service
-      configuration rather than at any individual message.
-    EOT
-    mime_type = "text/markdown"
-  }
-
-  alert_strategy {
-    auto_close = "604800s" # 7 days
-  }
-
-  depends_on = [google_logging_metric.sms_delivery_outcomes]
-}
-
 # P95 time-to-inbox for sign-in-code email (#2862).
 #
 # The measurement #2862 exists to produce. `email_code_age` only ever proxied
@@ -435,10 +309,16 @@ resource "google_monitoring_alert_policy" "sms_delivery_failure_rate" {
 # code the only way into an email account. The other email types share the
 # metric but not the urgency, so they are not worth waking anyone for.
 #
-# condition_threshold rather than PromQL, for the reason spelled out on the SMS
-# policy above: PromQL is validated against the Prometheus series catalog, which
-# a log-based metric only enters once it has data, and this metric has very
-# little. See #2873.
+# condition_threshold rather than PromQL, unlike rpc_error_rate, because PromQL
+# is validated against the Prometheus series catalog, which a log-based metric
+# only enters once it has data, and this metric has very little; a policy over a
+# series that does not exist yet is rejected with a 400. A condition_threshold
+# validates against the metric descriptor, which exists as soon as terraform
+# creates the metric. See #2873.
+#
+# Applying this to a *fresh* environment takes two passes. Cloud Monitoring has
+# not registered the new descriptor yet when the policy is created seconds
+# later, so the first apply fails on the policy. Re-running it succeeds.
 #
 # ALIGN_DELTA then REDUCE_PERCENTILE_95 is the house pattern for a DISTRIBUTION
 # (dashboards.tf documents it): aligning per series keeps the distribution

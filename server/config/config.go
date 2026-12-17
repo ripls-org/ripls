@@ -48,10 +48,6 @@ type Config struct {
 	MailgunPostalAddress     string
 	OffAppEmailEnabled       bool
 	EmailOTPTestAccounts     string
-	TwilioAccountSID         string
-	TwilioAuthToken          string
-	TwilioMessagingSID       string
-	PlatformSMSEnabled       bool
 	InviteLinkHostname       string
 	UnsplashAccessKey        string
 	PexelsAPIKey             string
@@ -140,13 +136,6 @@ func Parse() (*Config, error) {
 	offAppEmailEnabled := flag.Bool("off-app-email-enabled", false, "Enable the off-app email notification channel: when a recipient has no active app device, send the notification as an email (EMAIL-1). Off by default — flip on once CAN-SPAM copy (postal address) and deliverability are signed off.")
 	emailOTPTestAccounts := flag.String("email-otp-test-accounts", "", "Comma-separated address:code pairs whose email sign-in code is fixed instead of mailed, for app-store review and manual QA (#2571). Both the address and its code must match — a code alone never verifies an address. Empty (the default) means every address goes through the real mailed-code path.")
 	emailOTPTestAccountsFile := flag.String("email-otp-test-accounts-file", "", "Path to a file containing the email-OTP test accounts (mutually exclusive with -email-otp-test-accounts)")
-	twilioAccountSID := flag.String("twilio-account-sid", "", "Twilio Account SID for platform SMS (empty disables SMS)")
-	twilioAccountSIDFile := flag.String("twilio-account-sid-file", "", "Path to a file containing the Twilio Account SID (mutually exclusive with -twilio-account-sid)")
-	twilioAuthToken := flag.String("twilio-auth-token", "", "Twilio Auth Token for platform SMS and inbound webhook signature verification")
-	twilioAuthTokenFile := flag.String("twilio-auth-token-file", "", "Path to a file containing the Twilio Auth Token (mutually exclusive with -twilio-auth-token)")
-	twilioMessagingSID := flag.String("twilio-messaging-service-sid", "", "Twilio Messaging Service SID routing platform SMS through the registered sender pool and A2P campaign")
-	twilioMessagingSIDFile := flag.String("twilio-messaging-service-sid-file", "", "Path to a file containing the Twilio Messaging Service SID (mutually exclusive with -twilio-messaging-service-sid)")
-	platformSMSEnabled := flag.Bool("platform-sms-enabled", false, "Enable the platform-originated SMS notification channel (#2492): text a deviceless recipient who has a phone handle. Off by default — flip on only after A2P 10DLC registration and counsel sign-off. Email needs no flag.")
 	inviteLinkHostname := flag.String("invite-link-hostname", "", "Hostname for user-facing links — invitations, password resets, and the web landings all derive their origin from this (e.g., app.example.com or dev.example.com). Required.")
 	unsplashAccessKey := flag.String("unsplash-access-key", "", "Unsplash API access key for fetching stock images for requests (if empty disabled)")
 	unsplashAccessKeyFile := flag.String("unsplash-access-key-file", "", "Path to a file containing the Unsplash access key (mutually exclusive with -unsplash-access-key)")
@@ -216,10 +205,6 @@ func Parse() (*Config, error) {
 		MailgunPostalAddress:         *mailgunPostalAddress,
 		OffAppEmailEnabled:           *offAppEmailEnabled,
 		EmailOTPTestAccounts:         *emailOTPTestAccounts,
-		TwilioAccountSID:             *twilioAccountSID,
-		TwilioAuthToken:              *twilioAuthToken,
-		TwilioMessagingSID:           *twilioMessagingSID,
-		PlatformSMSEnabled:           *platformSMSEnabled,
 		InviteLinkHostname:           *inviteLinkHostname,
 		UnsplashAccessKey:            *unsplashAccessKey,
 		PexelsAPIKey:                 *pexelsAPIKey,
@@ -258,9 +243,6 @@ func Parse() (*Config, error) {
 		{"mailgun-api-key", &cfg.MailgunAPIKey, mailgunAPIKeyFile},
 		{"mailgun-webhook-signing-key", &cfg.MailgunWebhookSigningKey, mailgunWebhookSigningKeyFile},
 		{"email-otp-test-accounts", &cfg.EmailOTPTestAccounts, emailOTPTestAccountsFile},
-		{"twilio-account-sid", &cfg.TwilioAccountSID, twilioAccountSIDFile},
-		{"twilio-auth-token", &cfg.TwilioAuthToken, twilioAuthTokenFile},
-		{"twilio-messaging-service-sid", &cfg.TwilioMessagingSID, twilioMessagingSIDFile},
 		{"unsplash-access-key", &cfg.UnsplashAccessKey, unsplashAccessKeyFile},
 		{"pexels-api-key", &cfg.PexelsAPIKey, pexelsAPIKeyFile},
 		{"pixabay-api-key", &cfg.PixabayAPIKey, pixabayAPIKeyFile},

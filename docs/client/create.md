@@ -244,8 +244,8 @@ via `CommunityRepository.shareItem`, renders the open link as a QR code, and
 offers two audience rows: **"Invite people"** — opens
 [InviteMembersSheet](../../app/lib/presentation/widgets/sharing/invite_members_sheet.dart),
 which adds existing Ripls members directly via `shareItem` (a `member_user_id`
-invitee, no SMS consent needed); off-app phone/email invites are surfaced as
-"coming soon" there, gated on platform SMS (A2P 10DLC) — and **"Invite
+invitee); picking someone who isn't on Ripls points the host at the share link
+instead — and **"Invite
 community"**, the additive multi-select community picker.
 
 ---

@@ -507,8 +507,4 @@ func (f *failService) UnregisterDevice(_ context.Context, _ notifications.Target
 	return nil
 }
 
-func (f *failService) SendPhoneOptInWelcome(_ context.Context, _ *models.User) error {
-	return nil
-}
-
 var errSendFailed = fmt.Errorf("simulated send failure")

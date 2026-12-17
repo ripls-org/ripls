@@ -55,8 +55,8 @@ func TestProviderInitialization(t *testing.T) {
 			if provider == nil {
 				t.Fatal("Expected non-nil provider")
 			}
-			if provider.model != "gpt-5-mini" {
-				t.Errorf("Expected default model 'gpt-5-mini', got %s", provider.model)
+			if provider.model != DefaultOpenAIModel {
+				t.Errorf("Expected default model %q, got %s", DefaultOpenAIModel, provider.model)
 			}
 			if provider.client == nil {
 				t.Error("Expected non-nil client")

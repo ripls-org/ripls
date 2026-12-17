@@ -186,7 +186,7 @@ Entity-specific fields follow patterns: `gear_id`, `community_id`, `transfer_id`
 `target_request_id`. Note that `models.Request` entity IDs use `target_request_id` (not `request_id`) to
 avoid collision with the HTTP correlation key injected by `LoggerWithContext`.
 
-External service calls include: `external_service` (e.g., "google_maps", "twilio"), `provider`, `model`.
+External service calls include: `external_service` (e.g., "google_maps", "mailgun"), `provider`, `model`.
 
 ### Request ID glossary
 
@@ -875,19 +875,13 @@ already rides on a log line. Defined in `terraform/modules/monitoring/log_metric
 | `email_delivery_latency_{env}` | `email delivered` (Mailgun webhook) | distribution (ms) | `email_type` |
 | `email_deliveries_{env}` | `email delivered` (same filter as the latency metric) | counter | `email_type` |
 | `email_delivery_failures_{env}` | `email delivery failed` / `email marked as spam by recipient` | counter | `email_type`, `severity_kind` |
-| `sms_delivery_outcomes_{env}` | `sms delivered` / `sms delivery failed` (Twilio status callback) | counter | `message_status`, `twilio_code` |
 
 Interpretation notes:
 
-- **Delivery metrics are not symmetric between the two channels, on purpose.**
-  Email gets a latency distribution because the send stamps its own accept time
-  into a Mailgun custom variable that the webhook reads back
+- **Email delivery latency is measured, not estimated.** The send stamps its own
+  accept time into a Mailgun custom variable that the webhook reads back
   (`server/email.stampDeliveryVariables`), so true accepted→delivered latency is
-  computable without a correlation table. Twilio reports a lifecycle with no
-  such round-trip, so SMS has outcomes only. Counting SMS successes and failures
-  in one metric gives its failure-rate alert a denominator that always joins;
-  email's failure counter has no matching denominator, so its alert is
-  count-based.
+  computable without a correlation table.
 
 - `db_request_duration` is the **uncensored** DB latency signal (total DB
   time per request, from the QueryStats middleware). The `db_slow_query_*`
@@ -960,7 +954,6 @@ Alert policies with email notifications (plus a Pub/Sub channel in prod):
 | Database Pool Saturation | ERROR | Pool in_use/max_open > 90%, sustained 10 min | P99 across instances ≈ worst instance |
 | Health Check Unhealthy | ERROR | 2 consecutive dependency health check failures | State-change only (per backend) |
 | Server Error Logged | ERROR | Any ERROR-level log (excluding health checks) | Rate-limited to 1 per 5 min |
-| SMS Delivery Failures High | WARNING | >10% of terminal SMS outcomes are `failed`/`undelivered` over 30 min, sustained 15 min (min ~2 failures/30 min) | Fraction from `sms_delivery_outcomes_{env}` (#2569, `alerts.tf`); triage by the `twilio_code` label |
 | Email Sign-in Code Delivery Slow | WARNING | P95 accepted→delivered latency > 10s **and** ≥6 delivered codes in the same 10-minute window, sustained 5 min | P95 over `email_delivery_latency_{env}`, floor over `email_deliveries_{env}` (#2862, `alerts.tf`). Two-condition combiner-AND: P95 threshold + volume floor of `email_code_delivered_min_count` (default 5, so ≥6 required). The floor needs the separate counter because no aggregation yields a scalar sample count from a DELTA DISTRIBUTION. Floor added in #2923 after two low-volume firings; alert is silent by design until volume exceeds the floor |
 
 The legacy count-based "RPC Errors Elevated" alert (>5 ERROR logs per
@@ -1116,7 +1109,7 @@ things in the same change: the condition name, a matching pattern in
 `PAGE_PATTERNS`/`WARN_PATTERNS`, and that exact string pinned in
 `cloud_functions/src/__tests__/gcpAlertsHandler.test.ts` so a later rename
 breaks CI instead of the routing. The `/delivery\s*fail/i` warn pattern covers
-the SMS delivery policy and is the intended landing spot for the email one.
+email delivery policies.
 
 ### Terraform Configuration
 

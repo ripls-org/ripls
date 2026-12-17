@@ -108,7 +108,7 @@ func resolveTemperature(t float64) float64 {
 // Default configuration:
 //   - Primary: Gemini 3.1 Flash-Lite (vertexai/gemini-3.1-flash-lite)
 //   - Fallback: Anthropic Claude Haiku 4.5 (on any error from primary)
-//   - Tertiary fallback: OpenAI GPT-5-mini (if configured)
+//   - Tertiary fallback: OpenAI DefaultOpenAIModel (if configured)
 //
 // Only providers with API keys set will be included. If only one provider is configured,
 // it will be returned directly without fallback.
@@ -117,7 +117,6 @@ func NewAllProvidersWithFallback(ctx context.Context, cfg AllProvidersConfig) (P
 
 	// Default models
 	const (
-		defaultOpenAIModel    = "gpt-5-mini"
 		defaultAnthropicModel = "claude-haiku-4-5"
 		defaultVertexModel    = "vertexai/gemini-3.1-flash-lite"
 	)
@@ -167,7 +166,7 @@ func NewAllProvidersWithFallback(ctx context.Context, cfg AllProvidersConfig) (P
 	if cfg.OpenAIAPIKey != "" {
 		model := cfg.OpenAIModelOverride
 		if model == "" {
-			model = defaultOpenAIModel
+			model = DefaultOpenAIModel
 		}
 		openaiProvider, err = NewOpenAIProvider(cfg.OpenAIAPIKey, model, resolveTemperature(cfg.OpenAITemperature))
 		if err != nil {
@@ -342,7 +341,7 @@ func createProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 	case ProviderTypeOpenAI:
 		model := cfg.Model
 		if model == "" {
-			model = "gpt-5-mini"
+			model = DefaultOpenAIModel
 		}
 		logging.Default().Info("initializing OpenAI provider",
 			"provider", "openai",

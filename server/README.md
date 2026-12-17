@@ -243,7 +243,7 @@ go test -tags=integration ./server/...
 
 **Environment variables** (tests are skipped when the key is missing):
 - `ANTHROPIC_API_KEY` — for Claude Haiku 4.5
-- `OPENAI_API_KEY` — for GPT-5-mini
+- `OPENAI_API_KEY` — for `gpt-5.6-luna` (`ai.DefaultOpenAIModel`)
 - `VERTEX_AI_PROJECT` — for Gemini Flash
 
 ### AI prompt evals (`benchmark` build tag)

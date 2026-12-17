@@ -17,7 +17,6 @@ words:
   - Partiful
 
   # Vendors / services named in code + docs (real names per repo convention)
-  - Twilio
   - Mailgun
   - Mapbox
   - Pexels
@@ -34,11 +33,6 @@ words:
   # Repo-internal artifacts referenced by path
   - llms
   - evals
-
-  # SMS / messaging compliance acronyms
-  - A2P
-  - TCPA
-  - CEMA
 
   # Codebase jargon / identifiers that recur across Go + Dart
   - adhoc

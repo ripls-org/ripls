@@ -18,6 +18,11 @@ import (
 	"go.ripls.org/ripls/server/logging"
 )
 
+// DefaultOpenAIModel is the OpenAI model used when no override is configured.
+// OpenAI retires models on a published schedule and then answers 404, so check
+// https://developers.openai.com/api/docs/deprecations when one starts failing.
+const DefaultOpenAIModel = "gpt-5.6-luna"
+
 // OpenAIProvider implements the Provider interface using OpenAI's API.
 type OpenAIProvider struct {
 	client      *openai.Client
@@ -88,7 +93,7 @@ func NewOpenAIProvider(apiKey, model string, temperature float64) (*OpenAIProvid
 	}
 
 	if model == "" {
-		model = "gpt-5-mini"
+		model = DefaultOpenAIModel
 	}
 
 	client := openai.NewClient(option.WithAPIKey(apiKey), option.WithMaxRetries(5))
@@ -106,26 +111,23 @@ func (p *OpenAIProvider) Name() string {
 }
 
 // temperatureParam returns the temperature value to send on a Chat Completions
-// call, or an unset Opt for callers (and reasoning-class models) that should
-// not impose an explicit temperature. A NaN p.temperature signals "let the
-// model use its own default" and is used by the eval harness to compare
-// across models that accept different temperature ranges (e.g. gpt-5.5 only
-// accepts the fixed default of 1.0). The OpenAI gpt-5 reasoning family
-// (gpt-5, gpt-5-mini, gpt-5-nano) and the o-series (o1, o3, o4) return a 400
-// error if temperature is provided, even at 1.0. The conventional gpt-5.x
-// chat family (e.g., gpt-5.4-nano) accepts custom temperatures normally.
+// call, or an unset Opt when the model should use its own default. A NaN
+// p.temperature asks for that explicitly; the eval harness uses it to compare
+// models fairly.
+//
+// Most OpenAI models reject a custom temperature with a 400: the o-series, the
+// original gpt-5 family, and everything from gpt-5.5 on. So it is sent only to
+// the families known to accept it, and an unfamiliar model gets a working
+// request rather than a failing one.
 func (p *OpenAIProvider) temperatureParam() param.Opt[float64] {
 	if math.IsNaN(p.temperature) {
 		return param.Opt[float64]{}
 	}
 	m := strings.ToLower(p.model)
-	if strings.HasPrefix(m, "gpt-5-") || m == "gpt-5" {
-		return param.Opt[float64]{}
+	if strings.HasPrefix(m, "gpt-4") || strings.HasPrefix(m, "gpt-5.4") {
+		return param.NewOpt(p.temperature)
 	}
-	if strings.HasPrefix(m, "o1") || strings.HasPrefix(m, "o3") || strings.HasPrefix(m, "o4") {
-		return param.Opt[float64]{}
-	}
-	return param.NewOpt(p.temperature)
+	return param.Opt[float64]{}
 }
 
 // generateSchema creates a JSON schema for the given type using the invopop/jsonschema package.

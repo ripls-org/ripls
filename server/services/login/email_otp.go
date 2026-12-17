@@ -231,8 +231,8 @@ func (s *Service) VerifyEmailCode(
 	// code_age_sec is the issue→verify interval: delivery time plus however long
 	// the person took to read and type it. It is a proxy, not a delivery
 	// measurement — Mailgun tells us only that it *accepted* the message, and
-	// nothing in the system observes when it lands in an inbox (the email analog
-	// of the Twilio status callbacks from #2569 does not exist). A p95 in the
+	// the delivery webhook (web.HandleEmailStatusWebhook) reports arrival
+	// separately. A p95 in the
 	// tens of seconds means delivery is fine; a p95 in minutes means it is not,
 	// and that is the signal worth watching before passwords are removed.
 	logger.InfoContext(ctx, "email code verified",

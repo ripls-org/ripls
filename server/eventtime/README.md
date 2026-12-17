@@ -3,7 +3,7 @@
 Shared interpretation of stored `models.ExperienceTime` values for
 server-rendered display. Server surfaces that print an event's date or time
 without a viewing device — the SSR landing pages and `/go` link previews
-(`server/services/web`) and the off-app SMS/email summaries
+(`server/services/web`) and the off-app email summaries
 (`server/notifications`) — all resolve the moment through this package so
 they agree on timezone handling.
 

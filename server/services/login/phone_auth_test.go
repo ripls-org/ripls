@@ -3,7 +3,6 @@ package login
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -11,12 +10,9 @@ import (
 	"github.com/google/uuid"
 
 	"go.ripls.org/ripls/server/auth"
-	cebus "go.ripls.org/ripls/server/community_event_bus"
 	"go.ripls.org/ripls/server/email"
 	api "go.ripls.org/ripls/server/gen/ripls/api"
 	"go.ripls.org/ripls/server/gen/ripls/models"
-	"go.ripls.org/ripls/server/notifications"
-	"go.ripls.org/ripls/server/notifications/sms"
 	"go.ripls.org/ripls/server/storage"
 )
 
@@ -63,48 +59,6 @@ func setupPhoneTestService(t *testing.T, mockPhone *mockPhoneTokenVerifier) (*Se
 	})
 
 	return service, sqlStorage, userManager
-}
-
-// setupPhoneTestServiceWithSMS is setupPhoneTestService plus a real notification
-// service wired to a mock SMS sender, so tests can assert the opt-in welcome
-// text is dispatched end-to-end (PhoneRegister -> notification service -> SMS).
-func setupPhoneTestServiceWithSMS(t *testing.T, mockPhone *mockPhoneTokenVerifier) (*Service, *storage.ProtoSQLStorage, *auth.UserManager, *sms.MockSMSSender) {
-	sqlStorage, cleanup := storage.SetupTestStorage(t)
-	t.Cleanup(cleanup)
-
-	tmpDir := t.TempDir()
-	bucketStorage, err := storage.NewLocalBucketStorage(tmpDir+"/bucket", "http://localhost:8080")
-	if err != nil {
-		t.Fatalf("Failed to create bucket storage: %v", err)
-	}
-
-	authTokenConfig := &auth.TokenConfig{Secret: []byte("test-secret-key"), Expiration: time.Hour}
-	userManager := auth.NewUserManager(sqlStorage)
-	oidcManager := auth.NewOIDCProviderManager()
-	emailService := &email.MockEmailService{}
-
-	smsSender := &sms.MockSMSSender{}
-	notifService := notifications.NewService(nil, sqlStorage, notifications.WithSMS(notifications.SMSChannel{
-		Enabled:    true,
-		Sender:     smsSender,
-		AppBaseURL: "https://test.example.com",
-	}))
-
-	service := New(Config{
-		UserManager:            userManager,
-		AuthTokenConfig:        authTokenConfig,
-		OIDCManager:            oidcManager,
-		PhoneAuth:              mockPhone,
-		Storage:                sqlStorage,
-		BucketStorage:          bucketStorage,
-		EmailService:           emailService,
-		NotificationService:    notifService,
-		Bus:                    cebus.NewMockBus(),
-		DevAuth:                false,
-		RefreshTokenExpiration: 90 * 24 * time.Hour,
-	})
-
-	return service, sqlStorage, userManager, smsSender
 }
 
 func TestService_PhoneRegister(t *testing.T) {
@@ -290,78 +244,6 @@ func TestService_PhoneRegister(t *testing.T) {
 			t.Errorf("Expected Unimplemented error, got %v", connect.CodeOf(err))
 		}
 	})
-}
-
-// TestService_PhoneRegister_SendsWelcomeSMS verifies the opt-in welcome text is
-// dispatched end-to-end on first registration: PhoneRegister -> notification
-// service -> the (mock) SMS sender. This is the live send a carrier reviewer
-// relies on to confirm the opt-in flow works during RCS/A2P registration.
-func TestService_PhoneRegister_SendsWelcomeSMS(t *testing.T) {
-	mock := &mockPhoneTokenVerifier{phoneNumber: "+15557654321"}
-	service, sqlStorage, userManager, smsSender := setupPhoneTestServiceWithSMS(t, mock)
-	ctx := context.Background()
-
-	inviter, err := userManager.CreateUser(ctx, "inviter@example.com", "Inviter", models.Role_ROLE_USER)
-	if err != nil {
-		t.Fatalf("Failed to create inviter: %v", err)
-	}
-	community := createTestCommunity(t, ctx, sqlStorage, inviter.Id)
-	invitation := createTestInvitation(t, ctx, sqlStorage, community.Id, inviter.Id)
-
-	req := connect.NewRequest(&api.PhoneRegisterRequest{
-		FirebaseIdToken: "valid-firebase-token",
-		Name:            "Welcome User",
-		ShortCode:       invitation.ShortCode,
-	})
-	if _, err := service.PhoneRegister(ctx, req); err != nil {
-		t.Fatalf("PhoneRegister failed: %v", err)
-	}
-
-	msgs := smsSender.Messages()
-	if len(msgs) != 1 {
-		t.Fatalf("expected exactly 1 welcome SMS on first opt-in, got %d", len(msgs))
-	}
-	if msgs[0].To != "+15557654321" {
-		t.Errorf("welcome To = %q, want +15557654321", msgs[0].To)
-	}
-	if !strings.Contains(msgs[0].Body, "Welcome to Ripls") {
-		t.Errorf("welcome body = %q", msgs[0].Body)
-	}
-	if !strings.Contains(msgs[0].Body, "STOP to opt out") {
-		t.Errorf("welcome missing opt-out disclosure: %q", msgs[0].Body)
-	}
-}
-
-// TestService_PhoneLogin_NoWelcomeSMS verifies a returning user's login does not
-// re-send the welcome — it is a first-opt-in-only message.
-func TestService_PhoneLogin_NoWelcomeSMS(t *testing.T) {
-	mock := &mockPhoneTokenVerifier{phoneNumber: "+15557654321"}
-	service, sqlStorage, _, smsSender := setupPhoneTestServiceWithSMS(t, mock)
-	ctx := context.Background()
-
-	phone := "+15557654321"
-	now := time.Now().Unix()
-	existing := &models.User{
-		Id:          uuid.New().String(),
-		Name:        "Returning User",
-		PhoneNumber: &phone,
-		CreatedAt:   now,
-		UpdatedAt:   now,
-		Role:        models.Role_ROLE_USER,
-		AuthMethod:  models.AuthMethod_AUTH_METHOD_PHONE,
-	}
-	if _, err := sqlStorage.Insert(ctx, existing); err != nil {
-		t.Fatalf("Failed to insert existing user: %v", err)
-	}
-
-	req := connect.NewRequest(&api.PhoneLoginRequest{FirebaseIdToken: "valid-token"})
-	if _, err := service.PhoneLogin(ctx, req); err != nil {
-		t.Fatalf("PhoneLogin failed: %v", err)
-	}
-
-	if got := len(smsSender.Messages()); got != 0 {
-		t.Errorf("login of a returning user must not send a welcome; got %d SMS", got)
-	}
 }
 
 func TestService_PhoneLogin(t *testing.T) {

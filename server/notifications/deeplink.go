@@ -13,11 +13,10 @@ import (
 // community, returning its short code. It is satisfied by the community
 // service's ShortLinkCodeForEntity and injected via WithShareLinkResolver.
 //
-// Off-app notifications (SMS, email, later RCS) must carry a short, legible
-// `/go/{code}` link rather than a long entity-ID URL: for many recipients SMS
-// is the primary — sometimes only — channel, and `/go` links are also the only
-// app-host paths that universal-link into the native app. Returning ("", nil)
-// means "no linkable entity"; the sender then falls back to the bare app URL.
+// Off-app notifications must carry a short, legible `/go/{code}` link rather
+// than a long entity-ID URL: `/go` links are the only app-host paths that
+// universal-link into the native app. Returning ("", nil) means "no linkable
+// entity"; the sender then falls back to the bare app URL.
 type ShareLinkResolver func(ctx context.Context, communityID, experienceID, gearID, requestID string) (string, error)
 
 // WithShareLinkResolver wires the resolver used to turn a notification into a
@@ -54,7 +53,7 @@ const DestinationDiscuss = "discuss"
 // this hint: a deletion notice does not belong in a chat pane.
 const memberJoinedEventType = "COMMUNITY_EVENT_TYPE_INVITATION_LINK_USED"
 
-// notificationLink returns the URL an off-app recipient (email or SMS) should
+// notificationLink returns the URL an off-app (email) recipient should
 // land on for this notification: a short `/go` share link to the entity the
 // notification is about when one resolves, else the bare baseURL. baseURL is
 // the channel's configured AppBaseURL (e.g. "https://app.example.com"). Resolution is

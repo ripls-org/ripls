@@ -59,7 +59,6 @@ services:
       MAILGUN_FROM_ADDRESS: "Ripls <noreply@ripls.app>"
       MAILGUN_POSTAL_ADDRESS: "Type2Fun Foundation, PBC · 2957 11th Street, Boulder, CO 80304"
       OFF_APP_EMAIL_ENABLED: "true"
-      PLATFORM_SMS_ENABLED: "true"
       ACTIVITY_DIGEST_NOTIFY_EMAIL: ops@ripls.org
       ACTIVITY_DIGEST_TIMEZONE: America/Denver
       # The deployment's identity on landings and in email (server/branding).

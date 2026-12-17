@@ -121,7 +121,7 @@ This rule applies to anything a user can read or hear:
 - Server-generated notification titles and bodies
   (`server/community/notifications.go`, the `notifyRSVPedUsers` copy in
   `server/services/experience/lifecycle.go`, etc.).
-- Email and SMS templates.
+- Email templates.
 - Any string a screen reader announces (accessibility labels).
 
 The rule does **not** apply to:

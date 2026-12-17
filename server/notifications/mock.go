@@ -12,7 +12,6 @@ import (
 type MockService struct {
 	mu                sync.Mutex
 	notificationCalls []NotificationCall
-	welcomeCalls      []WelcomeCall
 	hasDevicesResult  bool
 }
 
@@ -20,12 +19,6 @@ type MockService struct {
 type NotificationCall struct {
 	UserID       string
 	Notification *models.Notification
-}
-
-// WelcomeCall represents a single SendPhoneOptInWelcome call.
-type WelcomeCall struct {
-	UserID string
-	Phone  string
 }
 
 // NewMockService creates a new mock notification service.
@@ -44,24 +37,6 @@ func (m *MockService) NotifyUser(ctx context.Context, userID string, notificatio
 		Notification: notification,
 	})
 	return nil
-}
-
-// SendPhoneOptInWelcome records a welcome call.
-func (m *MockService) SendPhoneOptInWelcome(ctx context.Context, user *models.User) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.welcomeCalls = append(m.welcomeCalls, WelcomeCall{
-		UserID: user.GetId(),
-		Phone:  user.GetPhoneNumber(),
-	})
-	return nil
-}
-
-// GetWelcomeCalls returns a copy of all SendPhoneOptInWelcome calls.
-func (m *MockService) GetWelcomeCalls() []WelcomeCall {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return append([]WelcomeCall{}, m.welcomeCalls...)
 }
 
 // HasDevices returns the configured result for testing.
@@ -86,7 +61,6 @@ func (m *MockService) Reset() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.notificationCalls = nil
-	m.welcomeCalls = nil
 }
 
 // SetHasDevicesResult configures the return value for HasDevices.

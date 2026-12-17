@@ -23,8 +23,8 @@ import 'package:ripls/services/providers.dart';
 /// component as the completion flows, on a matching [CompletionColors] surface)
 /// and on confirm each is added to the item's ad-hoc community via
 /// [CommunityRepository.shareItem] with a `member_user_id` invitee — no consent
-/// needed since they're already on Ripls. Off-app invitees (phone/email) are
-/// gated on the A2P 10DLC campaign and show a "coming soon" hint.
+/// needed since they're already on Ripls. Picking someone who isn't points the
+/// host at the share link instead.
 ///
 /// [show] resolves to `true` once at least one person was invited, so the
 /// caller (the share sheet) can dismiss itself rather than dropping back to the
@@ -94,11 +94,8 @@ class _InviteMembersSheetState extends ConsumerState<InviteMembersSheet> {
     };
   }
 
-  void _offAppComingSoon() {
-    ToastHelper.showInfo(
-      context,
-      "Inviting people who aren't on Ripls yet is coming soon.",
-    );
+  void _suggestShareLink() {
+    ToastHelper.showInfo(context, context.l10n.inviteMembersNotOnRipls);
   }
 
   Future<void> _confirm() async {
@@ -187,8 +184,8 @@ class _InviteMembersSheetState extends ConsumerState<InviteMembersSheet> {
                   },
                   excludedProvisionalIds: const {},
                   onMemberSelected: _addMember,
-                  onProvisionalSelected: (_) => _offAppComingSoon(),
-                  onNewProvisionalRequested: (_) => _offAppComingSoon(),
+                  onProvisionalSelected: (_) => _suggestShareLink(),
+                  onNewProvisionalRequested: (_) => _suggestShareLink(),
                 ),
               ),
             ),

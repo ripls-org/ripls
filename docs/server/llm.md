@@ -55,7 +55,7 @@ The `ai.Provider` interface (defined in [server/ai/provider.go](../../server/ai/
 Three concrete providers implement this interface:
 
 - **GeminiProvider** ([server/ai/provider_gemini.go](../../server/ai/provider_gemini.go)): Uses Google's Gemini models via Vertex AI and the Firebase Genkit SDK. Default model when constructed directly: `vertexai/gemini-2.5-flash-lite`. The production factory selects `vertexai/gemini-3.1-flash-lite`.
-- **OpenAIProvider** ([server/ai/provider_openai.go](../../server/ai/provider_openai.go)): Uses OpenAI models with native Structured Outputs. Default model: `gpt-5-mini`. SDK configured with 5 retries and exponential backoff for 429/rate-limit errors.
+- **OpenAIProvider** ([server/ai/provider_openai.go](../../server/ai/provider_openai.go)): Uses OpenAI models with native Structured Outputs. Default model: `gpt-5.6-luna`. SDK configured with 5 retries and exponential backoff for 429/rate-limit errors.
 - **AnthropicProvider** ([server/ai/provider_anthropic.go](../../server/ai/provider_anthropic.go)): Uses Anthropic Claude models with JSON mode. Default model: `claude-haiku-4-5`. SDK configured with 5 retries and exponential backoff for 429/rate-limit errors.
 
 ### Composite Providers
@@ -95,7 +95,7 @@ The recommended production setup uses `NewAllProvidersWithFallback()` from [serv
 **Result**:
 1. **Primary**: Gemini 3.1 Flash-Lite via Vertex AI — best accuracy-to-cost ratio on the small-model tier
 2. **Fallback**: Anthropic Claude Haiku 4.5 — on any error from primary
-3. **Tertiary fallback**: OpenAI GPT-5-mini (if configured)
+3. **Tertiary fallback**: OpenAI `gpt-5.6-luna` (if configured)
 
 The default was selected from the 2026-05-09 gear-image eval (#1777): Gemini 3.1 Flash-Lite scored 93.6% to Haiku's 84.9% on the small-model tier with comparable median latency and lower per-call cost, so the production config uses Flash-Lite as primary with Haiku fallback for resilience.
 
@@ -105,7 +105,7 @@ If only one provider is configured, it's used directly without fallback.
 
 Default models are optimized for cost, latency, and quality:
 
-- **OpenAI**: `gpt-5-mini` - Fast, cost-effective structured outputs
+- **OpenAI**: `gpt-5.6-luna` - Fast, cost-effective structured outputs
 - **Anthropic**: `claude-haiku-4-5` - Best-in-class speed for this task complexity
 - **Gemini**: `vertexai/gemini-3.1-flash-lite` - Vertex AI primary, strong image analysis
 
@@ -113,7 +113,7 @@ Models can be overridden via configuration flags (each defaults to empty, so
 the factory's per-provider default applies):
 
 - `--gemini-model`: Override Gemini model (factory default: `vertexai/gemini-3.1-flash-lite`)
-- `--openai-model`: Override OpenAI model (factory default: `gpt-5-mini`)
+- `--openai-model`: Override OpenAI model (factory default: `gpt-5.6-luna`)
 - `--anthropic-model`: Override Anthropic model (factory default: `claude-haiku-4-5`)
 
 Example:

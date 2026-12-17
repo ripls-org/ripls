@@ -47,7 +47,7 @@ var (
 
 	openaiAPIKey     = flag.String("openai-api-key", "", "OpenAI API key for live eval tests")
 	openaiAPIKeyFile = flag.String("openai-api-key-file", "", "Path to a file containing the OpenAI API key for live eval tests (mutually exclusive with -openai-api-key; keeps the key out of `ps`/cmdline)")
-	openaiModels     = newStringSliceFlag("openai-models", []string{"gpt-5-mini"}, "Comma-separated OpenAI model names for live eval tests")
+	openaiModels     = newStringSliceFlag("openai-models", []string{ai.DefaultOpenAIModel}, "Comma-separated OpenAI model names for live eval tests")
 
 	geminiProject  = flag.String("gemini-project", "", "Vertex AI project ID for live Gemini eval tests")
 	geminiLocation = flag.String("gemini-location", "global", "Vertex AI location for live Gemini eval tests; default is global to spread regional capacity")

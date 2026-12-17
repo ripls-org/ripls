@@ -16,7 +16,7 @@ import (
 // surface the user complained about.
 //
 // Every one of these event types used to fall through to the actorless default
-// line and text the recipient "Ripls:  posted an update in " — two blank slots
+// line and send the recipient "  posted an update in " — two blank slots
 // and a dangling preposition — because the producer's copy existed only as a
 // fmt.Sprintf in its own package.
 func TestSystemNotificationsReachOffApp(t *testing.T) {
@@ -136,20 +136,13 @@ func TestSystemNotificationsReachOffApp(t *testing.T) {
 					tt.payload.EventType)
 			}
 
-			// SMS: branded, the real sentence, the CTA on the link.
-			sms := c.RenderSMS(ctx, loc, "https://example.com/go/abc", false)
-			wantSMS := "Ripls: " + tt.wantMessage + "\n\n" + tt.wantCTA + " https://example.com/go/abc"
-			if sms != wantSMS {
-				t.Errorf("SMS =\n%q\nwant\n%q", sms, wantSMS)
-			}
-
-			// Email: the same sentence as the subject, never a blank one.
+			// Email: the real sentence as the subject, the CTA on the button.
 			parts := c.RenderEmail(ctx, loc)
 			if parts.Subject != tt.wantMessage {
 				t.Errorf("email subject = %q, want %q", parts.Subject, tt.wantMessage)
 			}
-			if strings.TrimSpace(parts.CTALabel) == "" {
-				t.Error("email CTA label is empty")
+			if want := strings.TrimSuffix(tt.wantCTA, " at"); parts.CTALabel != want {
+				t.Errorf("email CTA label = %q, want %q", parts.CTALabel, want)
 			}
 
 			// Push: the same sentence, with the kind's title as its only
@@ -184,10 +177,8 @@ func TestSystemNotificationLocalizes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("l10n.NewLocalizer(es): %v", err)
 	}
-	got := FromCommunityEvent(ctx, payload).RenderSMS(ctx, es, "https://example.com/go/abc", false)
-	want := "Ripls: Backyard BBQ empieza en 2 horas\n\nVe los detalles en https://example.com/go/abc"
-	if got != want {
-		t.Errorf("Spanish SMS =\n%q\nwant\n%q", got, want)
+	if got := FromCommunityEvent(ctx, payload).RenderEmail(ctx, es).Subject; got != "Backyard BBQ empieza en 2 horas" {
+		t.Errorf("Spanish email subject = %q", got)
 	}
 
 	notif := SystemNotification(ctx, language.Spanish, payload)
@@ -213,10 +204,10 @@ func TestSystemNotificationMissingNameUsesStandIn(t *testing.T) {
 		t.Errorf("body with no name = %q, want the stand-in sentence", notif.Body)
 	}
 
-	sms := FromCommunityEvent(ctx, &models.CommunityEventPayload{
+	subject := FromCommunityEvent(ctx, &models.CommunityEventPayload{
 		EventType: "LOAN_RETURN_REMINDER_UPCOMING",
-	}).RenderSMS(ctx, loc, "", false)
-	if sms != "Ripls: Return an item to Someone tomorrow" {
-		t.Errorf("SMS with no names = %q", sms)
+	}).RenderEmail(ctx, loc).Subject
+	if subject != "Return an item to Someone tomorrow" {
+		t.Errorf("email subject with no names = %q", subject)
 	}
 }
