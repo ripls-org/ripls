@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parse `## Issues to File` sections from review reports and create GitHub issues.
+"""Parse `## Issues to File` sections from review reports and create issues.
 
 Used by the `/ripls-reviews` skill. Each filed issue carries:
 - `auto-filed` label (identifies all auto-generated review bugs)
@@ -24,6 +24,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REPORTS_DIR = REPO_ROOT / "docs" / "reviews" / "reports"
+FORGE = str(REPO_ROOT / "scripts" / "forge")
 
 
 def parse_review_name(report_path: Path) -> str:
@@ -80,7 +81,7 @@ def parse_findings(section: str) -> list[dict]:
 
 def fetch_existing_labels() -> set[str]:
     out = subprocess.run(
-        ["gh", "label", "list", "--limit", "500", "--json", "name"],
+        [FORGE, "label", "list", "--limit", "500", "--json", "name"],
         capture_output=True, text=True, check=True,
     )
     return {item["name"] for item in json.loads(out.stdout)}
@@ -101,7 +102,7 @@ def fetch_existing_issues() -> tuple[dict[str, int], dict[str, int]]:
     Closed issues are excluded so a regression of a previously-fixed finding files cleanly.
     """
     out = subprocess.run(
-        ["gh", "issue", "list", "--label", "auto-filed", "--state", "open",
+        [FORGE, "issue", "list", "--label", "auto-filed", "--state", "open",
          "--limit", "1000", "--json", "number,title,body"],
         capture_output=True, text=True, check=True,
     )
@@ -187,7 +188,7 @@ def create_issue(
         body_file = f.name
     try:
         result = subprocess.run(
-            ["gh", "issue", "create",
+            [FORGE, "issue", "create",
              "--title", title,
              "--body-file", body_file,
              "--label", ",".join(labels)],
@@ -289,7 +290,7 @@ def main() -> int:
         print(f"\nDropped {len(dropped_labels)} unknown suggested labels:")
         for lbl in sorted(dropped_labels):
             print(f"  {lbl}")
-        print("(Create them with `gh label create <name>` if you want them on future runs.)")
+        print("(Create them with `scripts/forge label create <name>` if you want them on future runs.)")
 
     return 0 if not errored else 1
 

@@ -2,7 +2,7 @@
 # Doc-context metadata for docs/llms.txt — update when this doc changes.
 # How it works + schema: docs/context_map.md
 context:
-  description: Release automation via GitHub Actions + Fastlane — tag-triggered iOS/Android builds, version-from-pubspec plus git-commit-count build numbers, Match code signing, one-time secret setup, and the day-to-day release flow.
+  description: Release automation via Forgejo Actions + Fastlane — tag-triggered iOS/Android builds, version-from-pubspec plus git-commit-count build numbers, Match code signing, one-time secret setup, and the day-to-day release flow.
   globs: [.github/workflows/release_app.yaml, app/fastlane/**, app/pubspec.yaml]
   triggers: [release, fastlane, match, testflight, play-console, code-signing, git-tag, build-number]
   lens: [infra]
@@ -14,7 +14,7 @@ freshness:
 ---
 # Release Automation for Ripls Flutter App
 
-This document describes the release automation system for the Ripls Flutter app using GitHub Actions and Fastlane. The system automatically builds and uploads iOS and Android apps to their respective app stores when a version tag is pushed.
+This document describes the release automation system for the Ripls Flutter app using Forgejo Actions and Fastlane. The system automatically builds and uploads iOS and Android apps to their respective app stores when a version tag is pushed.
 
 For instructions on how to actually use the automation to create a release, see cheat_sheet.md.
 
@@ -27,13 +27,13 @@ For instructions on how to actually use the automation to create a release, see 
 │                         Release Flow                                 │
 ├──────────────────────────────────────────────────────────────────────┤
 │                                                                      │
-│   Developer              GitHub                 Stores               │
+│   Developer              Forgejo                Stores               │
 │   ─────────              ──────                 ──────               │
 │                                                                      │
 │   1. Merge PRs to main                                               │
 │          │                                                           │
 │          ▼                                                           │
-│   2. git tag v1.2.0 ───► Tag Push ───► GitHub Actions                │
+│   2. git tag v1.2.0 ───► Tag Push ───► Forgejo Actions               │
 │      git push --tags                        │                        │
 │                              ┌──────────────┴──────────────┐         │
 │                              ▼                             ▼         │
@@ -58,12 +58,12 @@ For instructions on how to actually use the automation to create a release, see 
 
 | Decision          | Choice              | Rationale                                                 |
 | ----------------- | ------------------- | --------------------------------------------------------- |
-| CI/CD Platform    | GitHub Actions      | Already using GitHub, native integration                  |
+| CI/CD Platform    | Forgejo Actions     | Runs on our own forge and runners                         |
 | Build/Deploy Tool | Fastlane            | Free, open-source, handles signing complexity             |
 | Release Trigger   | Git tags (`v*.*.*`) | Clean audit trail, semantic versioning                    |
 | Version Source    | `pubspec.yaml`      | Single source of truth, contains `major.minor.patch` only |
 | Build Number      | Git commit count + offset | Automatic, monotonically increasing, reproducible   |
-| Secrets Storage   | GitHub Secrets      | Secure, no external services required                     |
+| Secrets Storage   | Forgejo secrets     | Secure, no external services required                     |
 
 ### Version Strategy
 
@@ -81,7 +81,7 @@ The offset is 0 until a move to a new git history (#3228). At the move, set it t
 
 | File                                 | Purpose                                           |
 | ------------------------------------ | ------------------------------------------------- |
-| `.github/workflows/release_app.yaml` | GitHub Actions workflow triggered by version tags |
+| `.github/workflows/release_app.yaml` | Actions workflow triggered by version tags        |
 | `app/fastlane/Fastfile`              | Fastlane lanes for building and uploading         |
 | `app/fastlane/Appfile`               | App identifiers and Apple team IDs                |
 | `app/fastlane/Matchfile`             | iOS code signing configuration                    |
@@ -128,9 +128,9 @@ Before starting, ensure you have:
 
 - [ ] Apple Developer account ($99/year) with App Store Connect access
 - [ ] Google Play Developer account ($25 one-time) with app created
-- [ ] GitHub repository with admin access (for secrets)
+- [ ] Admin access to the repository on the forge (for secrets)
 - [ ] Ruby installed locally (for Fastlane setup)
-- [ ] A private GitHub repository for Match certificates
+- [ ] A private repository for Match certificates
 
 ### 1.2 Install Fastlane Locally
 
@@ -150,7 +150,7 @@ Match stores your iOS certificates in a private Git repository.
 
 #### 1.3.1 Create a Private Repository for Certificates
 
-Create a new **private** GitHub repository for storing certificates (e.g., `your-org/ios-certificates`).
+Create a new **private** repository for storing certificates (e.g., `your-org/ios-certificates`).
 
 #### 1.3.2 Generate Certificates
 
@@ -167,10 +167,10 @@ bundle exec fastlane match appstore
 
 This creates a distribution certificate and App Store provisioning profile, both encrypted and stored in your certificates repository.
 
-#### 1.3.3 Create GitHub Personal Access Token for Match
+#### 1.3.3 Create an Access Token for Match
 
-1. Go to GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)
-2. Generate a new token with `repo` scope
+1. On the forge, as an account that can only read that repository, go to Settings → Applications
+2. Generate a token with read access to repositories
 3. Create the basic auth string: `echo -n "username:token" | base64`
 4. Save this as `MATCH_GIT_BASIC_AUTH` secret
 
@@ -201,7 +201,7 @@ Create an API key for uploading to TestFlight:
 
 1. Go to App Store Connect → Users and Access → Integrations → App Store Connect API
 2. Click "Generate API Key"
-3. Name: "GitHub Actions CI"
+3. Name: "Release CI"
 4. Access: "App Manager" role
 5. Download the `.p8` file (you can only download it once!)
 6. Note the Key ID and Issuer ID
@@ -219,7 +219,7 @@ Create a service account for uploading to Play Store:
 1. Go to Google Play Console → Setup → API access
 2. Click "Create new service account"
 3. Follow the link to Google Cloud Console
-4. Create service account with name like "github-actions-deploy"
+4. Create service account with name like "release-deploy"
 5. Grant role: "Service Account User"
 6. Create JSON key and download it
 7. Back in Play Console, grant the service account "Release manager" permission
@@ -243,17 +243,17 @@ base64 -i release.keystore | tr -d '\n'
 
 Save this as the `ANDROID_KEYSTORE_BASE64` secret.
 
-### 1.7 Configure GitHub Secrets
+### 1.7 Configure Secrets
 
-Go to your GitHub repository → Settings → Secrets and variables → Actions → New repository secret
+Go to the repository on the forge → Settings → Actions → Secrets → Add secret
 
 #### iOS Secrets
 
 | Secret Name                     | Description                                | How to Get                                     |
 | ------------------------------- | ------------------------------------------ | ---------------------------------------------- |
 | `MATCH_PASSWORD`                | Encryption password for Match certificates | You created this during `fastlane match` setup |
-| `MATCH_GIT_URL`                 | SSH URL of certificates repo               | `git@github.com:your-org/ios-certificates.git` |
-| `MATCH_GIT_BASIC_AUTH`          | Base64-encoded `username:PAT`              | `echo -n "username:token" \| base64`           |
+| `MATCH_GIT_URL`                 | HTTPS URL of certificates repo             | `https://<forge>/your-org/ios-certificates.git` |
+| `MATCH_GIT_BASIC_AUTH`          | Base64-encoded `username:token`            | `echo -n "username:token" \| base64`           |
 | `APP_STORE_CONNECT_KEY_ID`      | App Store Connect API Key ID               | From App Store Connect (e.g., `XXXXXXXXXX`)    |
 | `APP_STORE_CONNECT_ISSUER_ID`   | App Store Connect Issuer ID                | From App Store Connect (UUID format)           |
 | `APP_STORE_CONNECT_KEY_CONTENT` | Base64-encoded .p8 key content             | `base64 -i AuthKey_XXX.p8 \| tr -d '\n'`       |
@@ -335,7 +335,7 @@ git push origin v1.1.0
 
 #### Step 4: Monitor the Build
 
-1. Go to GitHub → Actions → Release App workflow
+1. Go to the repository's Actions tab → Release App
 2. Watch both iOS and Android jobs
 3. Check for any failures
 
@@ -351,5 +351,5 @@ git push origin v1.1.0
 - [ ] Changes committed and pushed
 - [ ] Tag created: `git tag -a v1.2.3 -m "Release message"`
 - [ ] Tag pushed: `git push origin v1.2.3`
-- [ ] GitHub Actions workflow completed successfully
+- [ ] Release App workflow completed successfully
 - [ ] Build appears in TestFlight external testing / Play Console Open Testing

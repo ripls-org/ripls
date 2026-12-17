@@ -1,11 +1,11 @@
 ---
 name: ripls-reviews
-description: Run all code review prompts in docs/reviews/ in parallel, write reports, and auto-file the highest-impact findings as GitHub issues. Use when the user types /ripls-reviews or asks to "run reviews", "run all reviews".
+description: Run all code review prompts in docs/reviews/ in parallel, write reports, and auto-file the highest-impact findings as issues. Use when the user types /ripls-reviews or asks to "run reviews", "run all reviews".
 ---
 
 Run all review prompts from `docs/reviews/` in parallel, each producing a
 report in `docs/reviews/reports/`. Then parse each report's "Issues to File"
-section and create GitHub issues for the highest-impact findings so they flow
+section and create issues for the highest-impact findings so they flow
 into the backlog for a maintainer to prioritize.
 
 ## Phase 1 — Spawn review agents
@@ -34,7 +34,7 @@ into the backlog for a maintainer to prioritize.
    > grounded in what the code is *supposed* to do, not just what it does.
    > Also read `docs/reviews/issue_filing_spec.md` and append an
    > `## Issues to File` section to your report exactly as the spec defines —
-   > this is how the most severe findings get promoted to GitHub issues for
+   > this is how the most severe findings get promoted to issues for
    > triage.
    >
    > **Calibrate the bar honestly.** Zero findings is a valid, healthy
@@ -62,18 +62,19 @@ into the backlog for a maintainer to prioritize.
 
 This phase is fully automated by `file_issues.py` (next to this file). The
 script parses every report's `## Issues to File` section, dedupes against
-existing open issues by fingerprint, and creates new issues via `gh`.
+existing open issues by fingerprint, and creates new issues via `scripts/forge`.
 
-5. **Check `gh` auth.** Confirm `gh auth status` succeeds. If not, surface
-   the error and stop before Phase 3.
+5. **Check access to the forge.** Confirm `scripts/forge label list --json name`
+   succeeds (it needs `FORGEJO_TOKEN`). If not, surface the error and stop
+   before Phase 3.
 
 6. **Ensure required labels exist.** Run once if labels are missing:
 
    ```bash
-   gh label create auto-filed --color "EDEDED" --description "Auto-filed by /ripls-reviews; awaits triage" 2>/dev/null
+   scripts/forge label create auto-filed --color "EDEDED" --description "Auto-filed by /ripls-reviews; awaits triage" 2>/dev/null
    for r in accessibility api_design architecture code_quality dependency \
             error_handling observability performance security tech_debt testing; do
-     gh label create "review:${r}" --color "C5DEF5" --description "Filed by /ripls-reviews from ${r} review" 2>/dev/null
+     scripts/forge label create "review:${r}" --color "C5DEF5" --description "Filed by /ripls-reviews from ${r} review" 2>/dev/null
    done
    ```
 
@@ -120,17 +121,15 @@ existing open issues by fingerprint, and creates new issues via `gh`.
 
 ## Edge cases
 
-- **First-time run, no `auto-filed` label exists yet:** `gh issue list`
+- **First-time run, no `auto-filed` label exists yet:** `forge issue list`
   returns empty. The dedup map is empty. All findings get filed. Subsequent
   runs will dedupe against these.
 - **Fingerprint drift:** if a review author rewrites a fingerprint between
   runs, the skill will create a duplicate issue. The summary should make
   filed issues easy to scan so the user can spot dupes and close them.
-- **`gh` not authenticated or repo not linked:** skip Phase 3 entirely; tell
-  the user to authenticate and re-run with `--file-issues` (or just re-run).
+- **No `FORGEJO_TOKEN`:** skip Phase 3 entirely; tell the user to set it and
+  re-run with `--file-issues` (or just re-run).
   The reports themselves are still valuable on their own.
-- **Issue Types not enabled on the repo:** filing still succeeds; type just
-  isn't set; the Type hint in the body is there for whoever reviews it.
 - **A review writes "_None this run._" under Issues to File:** that's a
   valid healthy outcome. Note it in the summary so the user knows the
   review ran cleanly.

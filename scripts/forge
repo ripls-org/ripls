@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
-# forge — gh-compatible issue and pull-request commands on GitHub or Forgejo.
-# See forge.js for what it covers and how it picks the forge.
+# forge — issue and pull-request commands on Forgejo, with the arguments of gh.
+# See forge.js for what it covers.
 exec node "$(dirname "${BASH_SOURCE[0]}")/forge.js" "$@"

@@ -1,12 +1,7 @@
 name: Auto-assign PR author
 
-# Runs on GitHub and on Forgejo (#3293). Two things differ between them:
-#
-#   - Who is a bot. GitHub marks one with `user.type == 'Bot'`. Forgejo has no
-#     such field: a bot is an ordinary account, so its login is listed in the
-#     repository variable BOT_LOGINS, a JSON array such as
-#     ["ripls-agent","ripls-renovate"].
-#   - The CLI. `scripts/forge` is `gh` on GitHub and the REST API on Forgejo.
+# A bot is an ordinary account on Forgejo, so bot logins are listed in the
+# variable BOT_LOGINS, a JSON array such as ["ripls-agent","ripls-renovate"].
 
 on:
   pull_request:
@@ -14,12 +9,8 @@ on:
 
 jobs:
   assign:
-    # Not the self-hosted GitHub fleet: the sparse checkout below must not run
-    # in a workspace another job will reuse. On Forgejo this label is the same
-    # fleet, where every job gets a fresh container.
     runs-on: ubuntu-latest
     if: >
-      github.event.pull_request.user.type != 'Bot' &&
       !contains(fromJSON(vars.BOT_LOGINS || '[]'), github.event.pull_request.user.login) &&
       github.event.pull_request.assignee == null
     steps:

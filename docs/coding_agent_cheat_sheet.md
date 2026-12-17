@@ -2,9 +2,9 @@
 # Doc-context metadata for docs/llms.txt — update when this doc changes.
 # How it works + schema: docs/context_map.md
 context:
-  description: How to drive Claude through GitHub to plan, implement, and iterate on fixes — the claude_*.yaml workflow triggers, stage labels, plan-PR lifecycle, refine/implement/feedback routing, CI auto-fix, conflict resolution, automatic PR review, and the doc-freshness ratchet.
+  description: How to drive Claude from issues and pull requests to plan, implement, and iterate on fixes — the claude_*.yaml workflow triggers, stage labels, plan-PR lifecycle, refine/implement/feedback routing, CI auto-fix, conflict resolution, automatic PR review, and the doc-freshness ratchet.
   globs: [.github/workflows/claude_review_pr.yaml, scripts/review_gate.js, .github/workflows/claude_plan_issue.yaml, .github/workflows/claude_refine_plan.yaml, .github/workflows/claude_implement_plan.yaml, .github/workflows/claude_address_pr_feedback.yaml, .github/workflows/claude_fix_ci_failure.yaml, .github/workflows/claude_fix_renovate_ci.yaml, .github/workflows/claude_resolve_conflict.yaml, .github/actions/agent-dispatch/action.yaml]
-  triggers: [claude, coding-agent, plan-pr, claude-fix, workflow, github-actions, automation]
+  triggers: [claude, coding-agent, plan-pr, claude-fix, workflow, forgejo-actions, automation]
   lens: [conventions]
   skills: [issue]
   domain: infra
@@ -14,7 +14,7 @@ freshness:
 ---
 # Coding Agent Cheat Sheet
 
-How to drive Claude through GitHub to plan, implement, and iterate on
+How to drive Claude from issues and pull requests to plan, implement, and iterate on
 fixes. The triggers live in `.github/workflows/claude_*.yaml`.
 
 ### Where the agent runs
@@ -22,9 +22,9 @@ fixes. The triggers live in `.github/workflows/claude_*.yaml`.
 The `claude_*` workflows here are thin **dispatchers** (#2970). They check the
 trigger (trusted actor, phrase, labels) and start a run of `agent.yaml` in the
 private agent repo, `vars.AGENT_REPO`, passing only ids. The agent validates
-the request again, checks this repo out, and works on it as `ripls-agent[bot]`.
-The Claude token and the agent's GitHub App key live only there; this repo
-holds just the key that starts agent runs. `release_cut` dispatches the same
+the request again, checks this repo out, and works on it as `ripls-agent`.
+The Claude token and the agent's own access token live only there; this repo
+holds just the token that starts agent runs (`AGENT_DISPATCH_TOKEN`). `release_cut` dispatches the same
 way (mode `release-cut`).
 
 What that means day to day:
@@ -35,7 +35,7 @@ What that means day to day:
 - **Refusals are also there.** If a trigger seemed to do nothing, look for a
   failed `validate` job on the agent run titled `agent <mode> <repo>#N`; its
   error says why (e.g. "PR moved since the request").
-- The agent's commits, PRs and comments come from **`ripls-agent[bot]`**.
+- The agent's commits, PRs and comments come from **`ripls-agent`**.
 
 ## Triggers at a glance
 
@@ -50,7 +50,7 @@ What that means day to day:
 | **Code PR** comment / review | `@claude ...` (anything not `implement`) | `claude_address_pr_feedback` | default |
 | any `claude/*` PR | (CI fails) | `claude_fix_ci_failure` | default |
 | Renovate `renovate/*` PR | (CI fails) | `claude_fix_renovate_ci` | default |
-| `claude/*` PRs | (push to main / new PR / hourly) | `claude_resolve_conflict` | default |
+| `claude/*` PRs | (push to main / PR opened or pushed) | `claude_resolve_conflict` | default |
 | any non-trivial same-repo PR | (opened / made ready / a person pushes) | `claude_review_pr` | Opus |
 | merged changes touching doc-governed code | (nightly, ~2am US Central) | `refresh_docs` in the agent repo | default |
 
@@ -73,7 +73,7 @@ first time the plan workflow runs:
 Every Claude PR — fast-path or plan-path — is **assigned to the human
 who triggered the run** (the `claude-fix` labeler, the `@claude`
 commenter, the issue opener who included `@claude` in the body, or the
-manual dispatcher). The assignee is set on `gh pr create` and persists
+manual dispatcher). The assignee is set on `forge pr create` and persists
 through refine, implement, and feedback runs.
 
 When `claude_implement_plan` succeeds and swaps the label to
@@ -144,7 +144,7 @@ claude_plan_issue  (Opus triages)
                     claude_implement_plan  (Sonnet)
                             └─► reads plan file as authoritative
                                 implements, runs tests, pushes commits
-                                gh pr ready (drops draft)
+                                forge pr ready (drops draft)
                                 REWRITES PR title (drops [plan] prefix)
                                   and body (implementation summary)
                                 requests review from the assignee
@@ -232,7 +232,7 @@ implementation. Pick whichever fits the change:
    [Iterating on the plan with Opus](#iterating-on-the-plan-with-opus)
    below.
 2. **Edit the plan file by hand** — web editor (pencil icon on the
-   plan file in the PR) or `gh pr checkout <num>` + local edit. No
+   plan file in the PR) or check the branch out and edit it locally. No
    agent runs and the PR description is **not** updated; mention what
    you changed in a comment so the next refine has context.
 3. **Leave inline review comments** — they're advisory only. Sonnet
@@ -281,7 +281,7 @@ with that text). The implement workflow:
 - Reads the **current** state of the plan file from the branch (so
   refine edits and your hand-edits both land).
 - Runs Sonnet against the plan as the authoritative contract.
-- On success: pushes commits, runs `gh pr ready` (drops draft state),
+- On success: pushes commits, runs `forge pr ready` (drops draft state),
   **rewrites the PR title and description** (drops the `[plan]`
   prefix, replaces the plan summary with an implementation summary —
   What this PR does / Changes / Tests), swaps `claude-implementing`
@@ -309,7 +309,7 @@ the feedback agent to push fixes:
 
 ### Just submit a review (auto-address, `claude-implemented` only)
 
-On PRs Claude implemented, **submitting a normal GitHub review with
+On PRs Claude implemented, **submitting a normal review with
 `commented` or `changes_requested`** auto-fires
 `claude_address_pr_feedback`. No `@claude` mention needed. The agent
 reads the review body and every inline comment that was part of the
@@ -392,11 +392,12 @@ once-per-PR checks.
 If any of these test workflows fails on a `claude/*` PR head:
 
 - Go Tests, Flutter Tests, Terraform Tests, Test iOS Build,
-  Test Docker Build, AI Provider Integration Tests,
-  Run End-to-End Tests on Dev
+  Test Docker Build, AI Provider Integration Tests, Web E2E,
+  Cloud Functions Tests, Check Versions
 
-…then `claude_fix_ci_failure` fires automatically. It pulls the failed
-job logs (`gh run view --log-failed`), reads the PR diff, diagnoses,
+…then that workflow's `fixer` job starts `claude_fix_ci_failure`
+(`.github/scripts/ci_failure_hook.sh`). It pulls the failed
+job logs (`forge run view --log-failed`), reads the PR diff, diagnoses,
 and pushes a fix commit + PR comment. If it can't (real product bug,
 infra issue, ambiguous failure), it posts a "blocked" comment instead.
 
@@ -415,7 +416,6 @@ fires on:
 - push to `main`
 - `pull_request` events (opened / synchronize / reopened /
   ready_for_review) for `claude/*` head branches
-- hourly cron (safety net for GitHub's lazy mergeability recompute)
 - manual dispatch
 
 For each conflicting `claude/*` PR:
@@ -430,7 +430,7 @@ For each conflicting `claude/*` PR:
    the PR comment.
 
 To dispatch manually: Actions → **Claude Resolve PR Conflicts** →
-**Run workflow**, optionally supplying a PR number to limit the scan.
+**Run workflow**, with the PR number.
 
 ## Doc-freshness ratchet
 
@@ -515,7 +515,7 @@ All workflows expose `workflow_dispatch` for retries and forced runs:
   reconciler step that runs `if: always()` — if you see both
   `claude-plan-pr` and `claude-implementing` set after a run, that
   reconciler should have cleaned it up. Manually clear with
-  `gh pr edit <num> --remove-label claude-implementing` if not.
+  `scripts/forge pr edit <num> --remove-label claude-implementing` if not.
 - **CI fix or conflict resolve pushed something weird.** Both scope strictly
   to `claude/*` head branches (fix-renovate to Renovate's `renovate/*`
   branches); only address, which you trigger yourself, works on
@@ -545,7 +545,7 @@ All workflows expose `workflow_dispatch` for retries and forced runs:
 | `.github/workflows/claude_fix_renovate_ci.yaml` | Hold gate + dispatch fix-renovate: failed CI on Renovate PRs |
 | `.github/workflows/claude_resolve_conflict.yaml` | Scan for conflicting `claude/*` PRs + dispatch resolve |
 | `.github/workflows/claude_review_pr.yaml` | Gate (`scripts/review_gate.js`) + dispatch review: Opus reviews a PR and pushes fixes |
-| `.github/actions/agent-dispatch/action.yaml` | Shared mint-token-and-dispatch step |
+| `.github/actions/agent-dispatch/action.yaml` | Shared step that starts an agent run |
 
 The agents themselves (prompts, validation, the mode jobs and the nightly
 `refresh_docs`) live in the private agent repo; see its README.

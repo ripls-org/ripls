@@ -42,37 +42,23 @@ jobs:
     # matters most: it acts on review feedback, which on a public repo is
     # attacker-controlled text even before the trigger is.
     #
-    # ON FORGEJO (#3293), beyond what claude_plan_issue.yaml lists:
-    #   - A review has `review.content` and `review.type`, not `body` and
-    #     `state`.
+    # How Forgejo reports a review, beyond what claude_plan_issue.yaml lists:
+    #   - Its text is `review.content` and its kind is `review.type`.
     #   - A review of kind "comment" arrives as a pull_request_review_comment
-    #     event that carries a `review` and no `comment`. On GitHub that event
-    #     is one inline comment and always carries `comment`. So "a review" is
-    #     either event, as long as there is no `comment`.
-    #   - Review kinds: "commented" is type pull_request_review_comment and
-    #     "changes_requested" is pull_request_review_rejected.
+    #     event that carries a `review` and no `comment`; an inline comment
+    #     carries `comment`. So "a review" is either event, as long as there is
+    #     no `comment`.
+    #   - Kinds: a commenting review is pull_request_review_comment, and one
+    #     that requests changes is pull_request_review_rejected.
     if: |
       vars.AGENT_REPO != '' &&
-      (vars.AGENT_DISPATCH_APP_ID != '' || github.server_url != 'https://github.com') &&
-      github.actor != 'ripls-agent[bot]' &&
       !contains(fromJSON(vars.BOT_LOGINS || '[]'), github.actor) && (
         github.event_name == 'workflow_dispatch' ||
-        (
-          (
-            github.server_url != 'https://github.com' ||
-            contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association || github.event.review.author_association)
-          ) &&
-          (
-            (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '@claude implement') && !contains(github.event.issue.labels.*.name, 'claude-plan-pr') && !contains(github.event.issue.labels.*.name, 'claude-implementing')) ||
-            (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '@claude implement') && !contains(github.event.pull_request.labels.*.name, 'claude-plan-pr') && !contains(github.event.pull_request.labels.*.name, 'claude-implementing')) ||
-            ((github.event_name == 'pull_request_review' || (github.event_name == 'pull_request_review_comment' && !github.event.comment)) && contains((github.event.review.body || github.event.review.content), '@claude') && !contains((github.event.review.body || github.event.review.content), '@claude implement') && !contains(github.event.pull_request.labels.*.name, 'claude-plan-pr') && !contains(github.event.pull_request.labels.*.name, 'claude-implementing')) ||
-            ((github.event_name == 'pull_request_review' || (github.event_name == 'pull_request_review_comment' && !github.event.comment)) && (github.event.review.state == 'commented' || github.event.review.state == 'changes_requested' || github.event.review.type == 'pull_request_review_comment' || github.event.review.type == 'pull_request_review_rejected') && contains(github.event.pull_request.labels.*.name, 'claude-implemented') && !contains(github.event.pull_request.labels.*.name, 'claude-plan-pr') && !contains(github.event.pull_request.labels.*.name, 'claude-implementing') && !contains((github.event.review.body || github.event.review.content), '@claude implement'))
-          )
-        )
+        (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '@claude implement') && !contains(github.event.issue.labels.*.name, 'claude-plan-pr') && !contains(github.event.issue.labels.*.name, 'claude-implementing')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '@claude implement') && !contains(github.event.pull_request.labels.*.name, 'claude-plan-pr') && !contains(github.event.pull_request.labels.*.name, 'claude-implementing')) ||
+        ((github.event_name == 'pull_request_review' || (github.event_name == 'pull_request_review_comment' && !github.event.comment)) && contains(github.event.review.content, '@claude') && !contains(github.event.review.content, '@claude implement') && !contains(github.event.pull_request.labels.*.name, 'claude-plan-pr') && !contains(github.event.pull_request.labels.*.name, 'claude-implementing')) ||
+        ((github.event_name == 'pull_request_review' || (github.event_name == 'pull_request_review_comment' && !github.event.comment)) && (github.event.review.type == 'pull_request_review_comment' || github.event.review.type == 'pull_request_review_rejected') && contains(github.event.pull_request.labels.*.name, 'claude-implemented') && !contains(github.event.pull_request.labels.*.name, 'claude-plan-pr') && !contains(github.event.pull_request.labels.*.name, 'claude-implementing') && !contains(github.event.review.content, '@claude implement'))
       )
-    # GitHub-hosted on purpose: the sparse checkout below would leave its sparse
-    # config in a reused self-hosted workspace and poison later checkouts there
-    # (see the note in claude_fix_renovate_ci.yaml). Hosted runners are fresh.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout dispatch action
@@ -81,7 +67,7 @@ jobs:
           # Review events check out the PR's merge commit by default. Pin the
           # action to the default branch so PR code never runs with the key.
           ref: ${{ github.event.repository.default_branch }}
-          # `scripts` is for scripts/forge, which the action needs on Forgejo.
+          # `scripts` is for scripts/forge, which the action needs.
           sparse-checkout: |
             .github/actions/agent-dispatch
             scripts
@@ -90,8 +76,6 @@ jobs:
       - name: Dispatch to the agent
         uses: ./.github/actions/agent-dispatch
         with:
-          app-id: ${{ vars.AGENT_DISPATCH_APP_ID }}
-          private-key: ${{ secrets.AGENT_DISPATCH_PRIVATE_KEY }}
           dispatch-token: ${{ secrets.AGENT_DISPATCH_TOKEN }}
           agent-repo: ${{ vars.AGENT_REPO }}
           mode: address

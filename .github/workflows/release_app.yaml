@@ -17,7 +17,7 @@ on:
           - none
         default: "both"
       create_release:
-        description: "Create GitHub release (use with platform=none to retry after partial build failure)"
+        description: "Create the release on the forge (use with platform=none to retry after partial build failure)"
         required: false
         type: boolean
         default: false
@@ -37,7 +37,7 @@ jobs:
   validate-branch:
     # Any run on a tag, including Release Finalize's dispatch on the tag it
     # just pushed (a tag pushed with the workflow's token triggers nothing by
-    # itself, on GitHub or on Forgejo).
+    # itself).
     # Instance-only (docs/infra/dependency_automation.md): every job below
     # needs this one or `prepare`, so gating both gates the workflow.
     if: ${{ startsWith(github.ref, 'refs/tags/') && vars.INSTANCE_PIPELINES == 'true' }}
@@ -346,20 +346,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Create GitHub Release
-        if: github.server_url == 'https://github.com'
-        uses: softprops/action-gh-release@v3
-        with:
-          name: v${{ needs.prepare.outputs.version }} (Build ${{ needs.prepare.outputs.build_number }})
-          tag_name: ${{ github.ref_name }}
-          draft: false
-          prerelease: false
-          generate_release_notes: true
-
-      # Forgejo has no generated notes, and the action above speaks GitHub's
-      # API. The body is the release's notes file, which Release Cut requires.
+      # The body is the release's notes file, which Release Cut requires.
       - name: Create Forgejo Release
-        if: github.server_url != 'https://github.com'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}

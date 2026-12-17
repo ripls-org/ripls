@@ -5,26 +5,23 @@ name: Claude Resolve PR Conflicts
 # it can't. It runs in the private agent repo (vars.AGENT_REPO); this workflow
 # holds no agent secrets.
 #
-# The scan stays here because it must poll GitHub's lazily computed
-# mergeability where the PRs live. It dispatches one agent run per conflicting
-# PR. The run-name is part of the agent contract: "agent-dispatch resolve scan"
-# for scans (the agent then requires the PR to be CONFLICTING), "<pr>" for a
-# manual run (the agent then requires a write-access actor).
+# It dispatches one agent run per conflicting PR. The run-name is part of the
+# agent contract: "agent-dispatch resolve scan" for scans (the agent then
+# requires the PR to be CONFLICTING), "<pr>" for a manual run (the agent then
+# requires a write-access actor).
 #
-# Without AGENT_REPO / AGENT_DISPATCH_APP_ID (e.g. on a fork, or a copy of the
-# repo with no agent configured) nothing runs, so there is no permanently red
-# check.
+# Without AGENT_REPO (e.g. on a fork, or a copy of the repo with no agent
+# configured) nothing runs, so there is no permanently red check.
 
 run-name: agent-dispatch resolve ${{ inputs.pr_number || 'scan' }}
 
 on:
+  # A conflict appears when the base moves or the branch does. The push trigger
+  # covers the first, so no schedule is needed.
   push:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # No schedule. On GitHub this also ran hourly, because GitHub recomputes
-  # mergeability lazily. Forgejo rechecks open pull requests when their base
-  # moves, so the push trigger is enough (#3293).
   workflow_dispatch:
     inputs:
       pr_number:
@@ -39,16 +36,14 @@ jobs:
     # re-checks.
     if: |
       vars.AGENT_REPO != '' &&
-      (vars.AGENT_DISPATCH_APP_ID != '' || github.server_url != 'https://github.com') &&
       (
         github.event_name != 'pull_request' ||
         startsWith(github.event.pull_request.head.ref, 'claude/')
       )
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
-      # This job has no checkout (see the note above the dispatch step), so on
-      # Forgejo it fetches forge's three files from the default branch through
-      # the API. GitHub needs nothing: forge is `gh` there.
+      # This job has no checkout, so it fetches forge's three files from the
+      # default branch through the API. A pull request must not supply them.
       - name: Get the forge CLI
         id: forge
         env:
@@ -56,10 +51,6 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_SERVER_URL" = "https://github.com" ]; then
-            echo "bin=gh" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           dir="$RUNNER_TEMP/forge"
           mkdir -p "$dir"
           for f in forge forge.js forge_forgejo.js; do
@@ -81,42 +72,28 @@ jobs:
           PR_EVENT_CROSS: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           set -euo pipefail
-          # GitHub: mergeable is computed lazily and reads UNKNOWN at first; poll.
-          #
-          # Forgejo: the API's flag cannot be used. It means "can be merged
+          # The API's mergeable flag cannot be used. It means "can be merged
           # now", which is also false for every draft and while a check is
           # pending, and plan PRs are drafts. So compare the branches with git:
           # `merge-tree` exits 0 for a clean merge and 1 for a conflict. The
           # fetch is blobless, so only the files that both sides touched are
           # downloaded.
-          if [ "$GITHUB_SERVER_URL" != "https://github.com" ]; then
-            MT="$RUNNER_TEMP/merge-tree.git"
-            git init -q --bare "$MT"
-            git -C "$MT" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-            git -C "$MT" config http.extraheader \
-              "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          fi
+          MT="$RUNNER_TEMP/merge-tree.git"
+          git init -q --bare "$MT"
+          git -C "$MT" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C "$MT" config http.extraheader \
+            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           mergeable() {
-            local s="" _ head rc
-            if [ "$GITHUB_SERVER_URL" != "https://github.com" ]; then
-              head=$("$FORGE" pr view "$1" --json headRefName --jq '.headRefName')
-              git -C "$MT" fetch -q --filter=blob:none origin \
-                "+refs/heads/$DEFAULT_BRANCH:refs/mt/base" "+refs/heads/$head:refs/mt/head"
-              rc=0
-              git -C "$MT" merge-tree --write-tree refs/mt/base refs/mt/head >/dev/null 2>&1 || rc=$?
-              case "$rc" in
-                0) echo MERGEABLE ;;
-                1) echo CONFLICTING ;;
-                *) echo UNKNOWN ;;
-              esac
-              return
-            fi
-            for _ in 1 2 3 4 5 6 7 8 9 10; do
-              s=$("$FORGE" pr view "$1" --json mergeable --jq '.mergeable')
-              if [ "$s" != "UNKNOWN" ]; then break; fi
-              sleep 3
-            done
-            echo "$s"
+            local head rc=0
+            head=$("$FORGE" pr view "$1" --json headRefName --jq '.headRefName')
+            git -C "$MT" fetch -q --filter=blob:none origin \
+              "+refs/heads/$DEFAULT_BRANCH:refs/mt/base" "+refs/heads/$head:refs/mt/head"
+            git -C "$MT" merge-tree --write-tree refs/mt/base refs/mt/head >/dev/null 2>&1 || rc=$?
+            case "$rc" in
+              0) echo MERGEABLE ;;
+              1) echo CONFLICTING ;;
+              *) echo UNKNOWN ;;
+            esac
           }
           if [ -n "${INPUT_PR:-}" ]; then
             # Manual: always dispatch; the agent merges or resolves as needed.
@@ -139,43 +116,19 @@ jobs:
           echo "PRs to dispatch: $PRS"
           echo "prs=$PRS" >> "$GITHUB_OUTPUT"
 
-      - name: Split agent repo name
-        id: repo
-        if: steps.list.outputs.prs != '[]'
-        env:
-          AGENT_REPO: ${{ vars.AGENT_REPO }}
-        run: |
-          echo "owner=${AGENT_REPO%%/*}" >> "$GITHUB_OUTPUT"
-          echo "name=${AGENT_REPO#*/}" >> "$GITHUB_OUTPUT"
-
-      - name: Mint dispatch token
-        id: token
-        if: steps.list.outputs.prs != '[]' && github.server_url == 'https://github.com'
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ vars.AGENT_DISPATCH_APP_ID }}
-          private-key: ${{ secrets.AGENT_DISPATCH_PRIVATE_KEY }}
-          owner: ${{ steps.repo.outputs.owner }}
-          repositories: ${{ steps.repo.outputs.name }}
-
-      # Inline rather than the agent-dispatch action: that action needs a
-      # sparse checkout, which must not run on a reused self-hosted workspace,
-      # and this job stays self-hosted because the scan can poll for minutes.
+      # Inline rather than the agent-dispatch action: one scan can start several
+      # agent runs.
       - name: Dispatch to the agent
         if: steps.list.outputs.prs != '[]'
         env:
           FORGE: ${{ steps.forge.outputs.bin }}
-          # The App token on GitHub; the ripls-dispatch account's on Forgejo.
-          GH_TOKEN: ${{ steps.token.outputs.token || secrets.AGENT_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ secrets.AGENT_DISPATCH_TOKEN }}
           AGENT_REPO: ${{ vars.AGENT_REPO }}
           PRS: ${{ steps.list.outputs.prs }}
-          # Forgejo leaves triggering_actor empty.
-          ACTOR: ${{ github.triggering_actor || github.actor }}
+          ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
           for n in $(echo "$PRS" | jq -r '.[]'); do
-            # --ref is required: without it gh looks up the default branch,
-            # which needs Contents read; the dispatch App has Actions write only.
             "$FORGE" workflow run agent.yaml -R "$AGENT_REPO" --ref main \
               -f mode=resolve -f target_repo="$GITHUB_REPOSITORY" -f number="$n" \
               -f actor="$ACTOR" -f caller_run_id="$GITHUB_RUN_ID"

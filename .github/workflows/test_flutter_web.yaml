@@ -27,9 +27,6 @@ on:
       - 'proto/**'
       - 'scripts/check_web_bundle_size.sh'
       - '.github/workflows/test_flutter_web.yaml'
-  # See test_terraform for why: a freshly published repo's root commit gives
-  # GitHub no `before` to diff paths against, so path-filtered workflows never
-  # fire there and dispatch is the only way to verify them (#2953).
   workflow_dispatch:
 
 env:

@@ -125,9 +125,6 @@ docs/cowork/
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
 
-# Local fetch cookie for scripts/fetch_pr_media.sh — never commit
-.gh-user-session
-
 # Flutter Web release bundle copied into the Go embed surface by
 # `npm run build:web`. Only `placeholder.html` is tracked so
 # //go:embed has at least one file on a fresh checkout.

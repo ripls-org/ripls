@@ -16,10 +16,10 @@ freshness:
 
 ## Primary path: the `Cut Release` workflow
 
-For most releases, trigger the **Cut Release** GitHub Action and pick a
+For most releases, run the **Cut Release** workflow (Actions tab) and pick a
 bump size (`fix`, `minor`, `major`). It hands off to the coding agent's
 `release-cut` mode, which bumps `app/pubspec.yaml`, generates release notes,
-regenerates the website HTML, and opens a PR for review as the agent's bot.
+regenerates the website HTML, and opens a PR for review as `ripls-agent`.
 The run and its log are in the agent repo's Actions tab, not this one.
 Merging the PR fires **Release Finalize**, which deploys the resulting
 `main` HEAD to prod and (gated on prod-deploy success) tags the merge
@@ -31,7 +31,7 @@ do any step by hand.
 
 ## Server binary / Docker package
 
-Whenever we merge a PR into main, it is automatically deployed to the dev environment via a Github Action workflow.
+Whenever we merge a PR into main, it is automatically deployed to the dev environment by a workflow.
 
 You deploy to prod by triggering the same action but targeting the 'prod' environment.
 
@@ -151,7 +151,7 @@ git push origin v1.1.0
 
 Now make sure the build actually happened:
 
-1. Go to GitHub → Actions → Release App
+1. Go to the repository's Actions tab → Release App
 2. Watch both iOS and Android jobs
 3. Check for any failures
 
