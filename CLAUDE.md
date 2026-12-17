@@ -63,7 +63,7 @@ it. `github.com/ripls-org/ripls` is a push mirror and is never merged into.
 
 - `server/gen/ripls/api/`: Generated API Go code
 - `server/gen/ripls/models/`: Generated storage model Go code
-- `server/ai/`: AI provider integrations (Gemini, Vertex AI)
+- `server/ai/`: AI provider integrations (Gemini / Vertex AI, OpenAI, Anthropic)
 - `server/auth/`: Authentication library (JWT, OIDC)
 - `server/email/`: Email service (Mailgun integration)
 - `server/location/`: Location services (Google Maps geocoding)
@@ -72,7 +72,7 @@ it. `github.com/ripls-org/ripls` is a push mirror and is never merged into.
   - `community/`: Community management
   - `device/`: User device registration
   - `gear/`: Gear (items) management
-  - `loan/`: Loan tracking
+  - `transfer/`: Loans, giveaways and other gear transfers
   - `location/`: Location/place management
   - `login/`: Authentication & user registration
   - `media/`: Media upload & storage
@@ -85,17 +85,17 @@ it. `github.com/ripls-org/ripls` is a push mirror and is never merged into.
 - `app/lib/data/`: Data layer
   - `app/lib/data/gen/`: Generated Dart code from proto definitions
   - `app/lib/data/cache/`: Caching infrastructure (CacheManager, CachePolicy, HybridCacheManager)
-  - `app/lib/data/repositories/`: Data access with transparent caching (MediaRepository, UserRepository, GearRepository, LoanRepository)
+  - `app/lib/data/repositories/`: Data access with transparent caching (MediaRepository, UserRepository, GearRepository, TransferRepository)
 - `app/lib/core/`: Core utilities (config, theme, routing, utils)
 - `app/lib/services/`: API clients & business logic
 - `app/lib/presentation/`: UI layer (screens, widgets, viewmodels)
 
-**IMPORTANT**: API and Models proto packages must never import each other. This
+API and Models proto packages must never import each other. This
 separation allows the API and storage schemas to evolve independently. The API uses
 flattened request/response messages with inline fields, while storage uses rich domain
 models. Service implementations handle conversion between these representations.
 
-**IMPORTANT**: Never reuse RPC request or response message types across multiple RPCs.
+Never reuse RPC request or response message types across multiple RPCs.
 Each RPC should have its own dedicated request and response types with inline fields.
 This allows each RPC's contract to evolve independently without breaking other RPCs.
 
@@ -119,7 +119,7 @@ How to select what to read:
    `client/conventions.md` + `proto_conventions.md`. For server work:
    `server/architecture.md` + `server/conventions.md` + `proto_conventions.md`.
    The `conventions` docs hold the side-specific coding rules (Go / Flutter
-   style, error handling, testing, etc.) that used to live inline here.
+   style, error handling, testing, etc.).
 2. **Match by code path.** Each indexed doc lists `globs`. Read the docs whose
    globs match the files your change touches (e.g. editing `app/lib/**/chat/**` →
    read `client/chat.md` and `realtime_updates.md`).
@@ -168,7 +168,7 @@ generate the code before building or running tests:
 npm run generate
 ```
 
-**IMPORTANT**: Always use `npm run generate` to generate code from protobuf
+Always use `npm run generate` to generate code from protobuf
 definitions, not `buf generate` directly. The npm script ensures all required
 code generators are in the PATH.
 
@@ -200,10 +200,7 @@ npm run doctor:versions
 ### Go Module Management
 
 ```bash
-# Initialize Go module (already done)
-go mod init library
-
-# Download dependencies
+# Sync go.mod and go.sum with the imports
 go mod tidy
 ```
 
@@ -219,9 +216,9 @@ user; never run an interactive `gcloud auth ... login` from a tool.
 
 - `buf.yaml`: Buf configuration for linting and validation (uses STANDARD
   linting rules)
-- `buf.gen.yaml`: Code generation configuration for protoc-gen-go and
-  protoc-gen-connect-go
-- `go.mod`: Go module definition (Go 1.25.1)
+- `buf.gen.go.yaml`, `buf.gen.dart.yaml`, `buf.gen.ts.yaml`: Code generation
+  configuration for each output language
+- `go.mod`: Go module definition (the Go version is pinned in `versions.env`)
 
 ## Style Guidelines
 
@@ -241,7 +238,7 @@ user; never run an interactive `gcloud auth ... login` from a tool.
 
 READMEs, `doc.go` package comments, and docs under `docs/` are written for
 contributors, not API clients. **Use actual vendor names** where they help
-orientation: "Mapbox" (not "geocoding provider"), "Mailgun" (not "email
+orientation: "Google Maps" (not "geocoding provider"), "Mailgun" (not "email
 service"), "Firebase Cloud Messaging / FCM" (not "push notification
 platform"), "Pexels" (not "stock image provider"), "Vertex AI / Gemini" (not
 "AI provider"). `docs/server/architecture.md` is the canonical style model.
@@ -250,14 +247,14 @@ The proto-comments vendor ban (see `docs/proto_conventions.md` →
 
 ### File Editing
 
--When making code changes, ALWAYS use the Edit tool (or Write for new files). NEVER use command-line text manipulation tools like `sed`, `awk`, or `perl` to edit code files. Use `sed`/`awk`/`perl` ONLY for bash scripting tasks where text transformation is the goal, NOT for editing source code files.
+Change source files with the Edit tool (or Write for new files), not with command-line text tools like `sed`, `awk`, or `perl`. Those are for bash scripting tasks where text transformation is the goal.
 
 ### TODO Comments
 
 Applies to all languages (Go, Dart, TypeScript, shell, proto). A TODO
 without a tracking issue is invisible to anyone but the author and rots
-fast — the codebase already has multiple instances of "TODO: fix this"
-that have been there for months with no one watching.
+fast, so `npm run lint:todo-refs` fails on any TODO without an issue number
+in `server/`, `app/lib/` and `proto/`.
 
 - **Every TODO must reference an issue.** Format: `TODO(#NNNN):`
   where `#NNNN` is an open issue tracking the cleanup. Existing examples
