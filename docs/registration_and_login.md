@@ -387,8 +387,7 @@ Numbers are stored server-side in E.164 format (`+15551234567`).
    - No `password_hash` (passwordless)
 5. Completes registration (insert user, join community, generate JWT + refresh token)
 6. Promotes provisional placeholders for the verified phone (`provisional.PromoteByPhone`): claims every unclaimed provisional user seeded for that E.164 number across **all** communities, joining the new account to each and merging its activity history. Idempotent and best-effort — see [single_player_mode.md](single_player_mode.md) → *Claiming*.
-7. Sends the one-time opt-in confirmation ("welcome") SMS/RCS to the verified number, best-effort, via `notificationService.SendPhoneOptInWelcome` (right after `PromoteByPhone`). A failure never blocks registration, and it fires on **first** opt-in only — `PhoneLogin` does not re-send it. See [push_notifications.md](push_notifications.md) (`SendPhoneOptInWelcome`) (#2492).
-8. JWT includes `phone_number` claim (email claim is empty for phone users)
+7. JWT includes `phone_number` claim (email claim is empty for phone users)
 
 #### Firebase Phone Verification: Platform Behavior
 
@@ -674,7 +673,7 @@ An email/OIDC user can attach a verified phone number to their account as an
 5. The RPC returns the verified number; the client refreshes its access token so
    the next token carries the `phone_number` claim. There is no session change —
    the account and its original sign-in method are untouched; phone OTP simply
-   becomes another way in, and the account is now reachable by off-app SMS.
+   becomes another way in. Nothing is sent to the number except verification codes.
 
 `phone_number` is returned on `GetUser` only for a self-fetch (the same
 PII-self-only rule as `email`), so the settings UI can show whether a phone is

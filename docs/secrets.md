@@ -66,9 +66,9 @@ server.
 ### Optional credentials degrade, they do not crash
 
 `entrypoint.sh` fetches some secrets *optionally*. When they are absent the
-corresponding feature stays unwired rather than failing at startup: no SMS
-credentials means the SMS channel is never constructed; no email key means email
-falls back to a mock. From a directory, every credential is optional in this
+corresponding feature stays unwired rather than failing at startup: no
+Google Maps key means the Maps client is never constructed; no email key means
+email falls back to a mock. From a directory, every credential is optional in this
 sense — a file that is not there is a feature that is not configured. This is
 deliberate — a fresh instance should boot with an empty secret store and light
 up features as they are configured.

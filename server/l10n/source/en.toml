@@ -725,7 +725,7 @@ other = "See details at"
 # --- System-generated notifications (reminders, prompts) ---
 #
 # These have no actor: a job produces them, not a person. Each carries all three
-# subkeys, so one sentence (.message) serves push, SMS and email, with .title
+# subkeys, so one sentence (.message) serves push and email, with .title
 # adding the push's category label and .cta the off-app link verb. Before #2896
 # their copy lived in fmt.Sprintf calls in the producers and never reached the
 # off-app surfaces at all, which is how a reminder text came out as
@@ -856,7 +856,7 @@ other = "View at"
 #
 # Substituted for any name that resolved empty, so a missed storage lookup
 # renders "Someone is attending an event" rather than "  is attending ".
-# Applied in notification_content.params for push, SMS and email alike.
+# Applied in notification_content.params for push and email alike.
 [notif.standin.actor]
 other = "Someone"
 [notif.standin.experience]

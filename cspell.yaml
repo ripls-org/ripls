@@ -17,7 +17,6 @@ words:
   - Partiful
 
   # Vendors / services named in code + docs (real names per repo convention)
-  - Twilio
   - Mailgun
   - Mapbox
   - Pexels

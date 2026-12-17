@@ -30,7 +30,7 @@ gear/request read shell is the per-type sharing surface, reusing the same generi
 - **Invite people** — [`InviteMembersSheet`](../../app/lib/presentation/widgets/sharing/invite_members_sheet.dart)
   lists the host's community members; selected members are added to the item's ad-hoc
   community via `ShareItem` (a `member_user_id` invitee — no consent needed, they're on
-  Ripls). Off-app phone/email invites are gated on the SMS product flip ("coming soon").
+  Ripls). Anyone else is invited with the share link.
 - **Community add/remove is uniform** — sharing an item into (or removing it from) an
   existing community goes through `CommunityService.ShareItem` (`share_to_community_ids`)
   and `UnshareItem` for every item type. These are the only add/remove RPCs: the per-type

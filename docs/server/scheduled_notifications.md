@@ -291,12 +291,12 @@ Four independent steps, each landable as its own PR.
      recipient's locale in, resolved once per tick (#3276). See step 3.
 
 3. **Copy** — a scheduled notification reaches a recipient with no
-   device through SMS or email, and those senders ignore
-   `Notification.Title`/`Body` entirely: they re-render from the
+   device through email, and that sender ignores
+   `Notification.Title`/`Body` entirely: it re-renders from the
    payload. Copy written inline in the dispatcher therefore reaches
-   push only, and the off-app surfaces fall through to the generic
-   default line — which for an actorless reminder means texting
-   someone `Ripls:  posted an update in ` (#2896). So:
+   push only, and the off-app email falls through to the generic
+   default line — which for an actorless reminder means sending
+   someone `  posted an update in ` (#2896). So:
 
    - Mint an event-type string per *wording*, not per kind: the offset
      is not on the payload, so a reminder with three slots needs three
