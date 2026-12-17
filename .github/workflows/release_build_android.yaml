@@ -16,7 +16,7 @@ on:
   # No path filter on PRs: this is a required check, so it must report on every
   # PR. The `changes` job gates the real work — a PR that doesn't touch app paths
   # skips the build job, which reports success and satisfies the required check
-  # (the GitHub-recommended pattern for path-scoped required checks; #2287).
+  # (#2287).
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
     # Pinned to the 2-runner `android-builder` pool (runners 9 + 10) so at most
     # two Android builds run at once — each Gradle daemon uses ~8-11GiB, and >2
     # concurrent pressures mimir RAM. Extra builds QUEUE for a free pool runner
-    # (GitHub waits for a matching runner; nothing is cancelled).
+    # (a job waits for a matching runner; nothing is cancelled).
     runs-on: [self-hosted-linux, android-builder]
     # 35, not 20: a warm build finishes in ~8-9 min, but the runner image does
     # NOT bake Gradle (only Flutter/JDK/NDK are) and the wrapper distribution is
@@ -109,7 +109,7 @@ jobs:
   settled:
     name: Checks settled
     needs: [release-build]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.server_url != 'https://github.com' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - run: "true"

@@ -11,19 +11,15 @@ name: Deploy Cloud Functions
 #
 # WIF coordinates are not secrets — they are identity pointers, not
 # credentials — so they are hardcoded here. The trust relationship is
-# enforced server-side, by the attribute-condition on each OIDC provider and
-# a binding that scopes impersonation to this repository only. There is one
-# provider per forge (terraform/environments/prod/main.tf):
-#   - GitHub: pool `github-actions`, provider `github`.
-#   - Forgejo (#3293): pool `forgejo-actions`, provider `forgejo`. It accepts
-#     only runs on `main` that a pull request did not trigger.
+# enforced server-side, by the attribute-condition on the OIDC provider and
+# a binding that scopes impersonation to this repository only. The pool is
+# `forgejo-actions`, provider `forgejo` (terraform/environments/prod/main.tf);
+# it accepts only runs on `main` that a pull request did not trigger.
 #
-# On Forgejo a run gets an OIDC token only when the workflow sets the
-# top-level key `enable-openid-connect: true`; without it the auth step below
-# fails. GitHub rejects a workflow file with that key, so this file no longer
-# runs there. That is intended: Forgejo does this deploy since the cut-over
-# (#3293). actionlint only knows GitHub's schema, so .github/actionlint.yaml
-# ignores the key for this file.
+# A run gets an OIDC token only when the workflow sets the top-level key
+# `enable-openid-connect: true`; without it the auth step below fails.
+# actionlint does not know this Forgejo key, so .github/actionlint.yaml ignores
+# it for this file.
 
 enable-openid-connect: true
 
@@ -72,7 +68,7 @@ jobs:
       - name: Authenticate to GCP via Workload Identity Federation
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ github.server_url == 'https://github.com' && 'projects/507242812633/locations/global/workloadIdentityPools/github-actions/providers/github' || 'projects/507242812633/locations/global/workloadIdentityPools/forgejo-actions/providers/forgejo' }}
+          workload_identity_provider: 'projects/507242812633/locations/global/workloadIdentityPools/forgejo-actions/providers/forgejo'
           service_account: 'cloud-functions-deployer@ripls-prod.iam.gserviceaccount.com'
 
       # Firebase CLI (firebase-tools@15) is baked into the self-hosted runner
@@ -96,15 +92,11 @@ jobs:
         run: firebase deploy --only functions:ripls-alerts --project prod --non-interactive --force
 
       # This workflow runs on push to main, i.e. AFTER a PR merges. Renovate
-      # auto-merges its dep PRs, so the post-merge push (and GitHub's
-      # actor-scoped failure email) is attributed to the bot, reaching no human
-      # — which is how a multi-week prod-deploy outage went unnoticed. File or
-      # append to a single deduped issue (label: deploy-failure) so a human is
-      # alerted regardless of which actor triggered the run.
-      #
-      # Through scripts/forge, which is `gh` on GitHub and the REST API on
-      # Forgejo: an alert that only works on one forge is the silent outage
-      # this step exists to prevent.
+      # auto-merges its dep PRs, so the post-merge push (and any failure email)
+      # is attributed to the bot, reaching no human — which is how a multi-week
+      # prod-deploy outage went unnoticed. File or append to a single deduped
+      # issue (label: deploy-failure) so a human is alerted regardless of which
+      # actor triggered the run.
       - name: Notify on deploy failure
         if: failure()
         env:

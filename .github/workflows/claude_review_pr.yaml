@@ -12,9 +12,6 @@ name: Claude Review PR
 # again on a person's push). The review is advisory: the agent sets a
 # `claude-review` commit status, and nothing requires it.
 #
-# FORGEJO ONLY. Nothing here is GitHub-specific, but the agent's review mode
-# was written for Forgejo alone, so this does not start on GitHub.
-#
 # The run-name is part of the contract: the agent refuses requests whose
 # caller run isn't named "agent-dispatch review <pr>".
 
@@ -48,8 +45,7 @@ jobs:
     # SAME-REPO ONLY: the agent pushes to the pull request's branch. The gate
     # and the agent both check again.
     if: |
-      vars.AGENT_REPO != '' &&
-      github.server_url != 'https://github.com' && (
+      vars.AGENT_REPO != '' && (
         github.event_name == 'workflow_dispatch' ||
         github.event.pull_request.head.repo.full_name == github.repository
       )

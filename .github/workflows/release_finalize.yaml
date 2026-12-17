@@ -73,8 +73,8 @@ jobs:
 
       - name: Configure git identity
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "forgejo-actions"
+          git config user.email "forgejo-actions@noreply.${GITHUB_SERVER_URL#https://}"
 
       - name: Create and push annotated tag
         env:
@@ -89,9 +89,9 @@ jobs:
           git tag -a "$TAG" -m "Release ${VERSION}"
           git push origin "$TAG"
 
-      # A tag pushed with the workflow's own token triggers no workflows, on
-      # GitHub or on Forgejo (both tested), so start Release App on the tag
-      # explicitly. A dispatch made with that token does start a run on both.
+      # A tag pushed with the workflow's own token triggers no workflows, so
+      # start Release App on the tag explicitly. A dispatch made with that token
+      # does start a run.
       # On a tag ref the dispatch matches a tag push: tag-on-main check, both
       # platforms, and the release only if both builds succeed.
       - name: Start Release App

@@ -31,8 +31,8 @@ jobs:
   # is nothing here to test, so skip the job outright rather than run 30
   # minutes of setup so every test can self-skip — and rather than fail on the
   # auth action, which errors on an empty input and is how this died in the
-  # open-source repo. A fork PR is in the same position: GitHub never passes
-  # secrets to one.
+  # open-source repo. A fork PR is in the same position: it gets no
+  # secrets.
   #
   # A gate job rather than a job-level `if:`, because `secrets` is not a
   # context available there. A skipped job reports success and satisfies a
@@ -122,13 +122,12 @@ jobs:
         uses: ./.github/actions/cleanup-test-postgres
 
   # Forgejo has no `workflow_run` trigger, so a failure here on a claude/* or
-  # renovate/* pull request is handed to its CI fixer by this job (#3293). It
-  # never runs on GitHub, where the fixers listen for workflow_run themselves.
+  # renovate/* pull request is handed to its CI fixer by this job (#3293).
   # See .github/scripts/ci_failure_hook.sh.
   fixer:
     name: Hand a failure to the CI fixer
     needs: [test]
-    if: ${{ failure() && github.server_url != 'https://github.com' && github.event_name == 'pull_request' }}
+    if: ${{ failure() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
@@ -157,7 +156,7 @@ jobs:
   settled:
     name: Checks settled
     needs: [fixer]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.server_url != 'https://github.com' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - run: "true"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read a `go test -json` stream and emit GitHub Actions ::error:: workflow
+"""Read a `go test -json` stream and emit Actions ::error:: workflow
 commands for every failing test, one per `file.go:LINE:` location found in
 the test's output. The commands attach as inline annotations on the PR diff
 at the corresponding repo-relative file/line.
@@ -16,7 +16,7 @@ LOC_PATTERN = re.compile(r"^\s+([^\s:]+\.go):(\d+):\s*(.*)$")
 
 
 def gh_escape(s: str) -> str:
-    """Escape a string for inclusion in a GitHub Actions workflow command."""
+    """Escape a string for inclusion in an Actions workflow command."""
     return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
@@ -56,8 +56,7 @@ def main(path: str) -> int:
             "--hide=successful-tests. The complete unfiltered go test -json "
             "stream (every passing test, every t.Log line, every timing) is "
             "uploaded as a workflow run artifact named go-test-output* on "
-            "this run page. Download with: gh run download <run-id> -n "
-            "<artifact-name>"
+            "this run page."
         )
 
     annotations = 0

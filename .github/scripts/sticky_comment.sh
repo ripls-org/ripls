@@ -8,10 +8,8 @@
 # carries one "staging website deployed" note, not twenty. The comment is found
 # again by an HTML marker on its first line, which the forge does not render.
 #
-# It talks to the forge's REST API directly. The two calls it needs (list and
-# edit an issue comment) have the same paths and shapes on Forgejo and GitHub,
-# and Actions provides the base URL and repository on both. It replaced a
-# marketplace action that only spoke to GitHub (#3293).
+# It talks to the forge's REST API directly; Actions provides the base URL and
+# the repository.
 #
 # Reads: GITHUB_API_URL, GITHUB_REPOSITORY, and a token in GH_TOKEN or
 # GITHUB_TOKEN that may comment on pull requests.

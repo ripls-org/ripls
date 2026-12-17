@@ -67,9 +67,7 @@ jobs:
       ${{ always() && vars.INSTANCE_PIPELINES == 'true' && (
         github.event_name != 'pull_request' ||
         (needs.changes.outputs.relevant == 'true' &&
-         (github.event.pull_request.user.login == 'renovate[bot]' ||
-          github.event.pull_request.user.login == 'ripls-renovate[bot]' ||
-          github.event.pull_request.user.login == vars.RENOVATE_BOT_LOGIN))
+         github.event.pull_request.user.login == vars.RENOVATE_BOT_LOGIN)
       ) }}
     runs-on: self-hosted-linux
     timeout-minutes: 60
@@ -144,8 +142,6 @@ jobs:
     if: >-
       ${{ github.event_name == 'pull_request' &&
           needs.changes.outputs.relevant == 'true' &&
-          github.event.pull_request.user.login != 'renovate[bot]' &&
-          github.event.pull_request.user.login != 'ripls-renovate[bot]' &&
           github.event.pull_request.user.login != vars.RENOVATE_BOT_LOGIN }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
@@ -196,7 +192,7 @@ jobs:
   settled:
     name: Checks settled
     needs: [validate, unvalidated-notice]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.server_url != 'https://github.com' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - run: "true"
