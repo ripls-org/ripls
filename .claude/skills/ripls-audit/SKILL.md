@@ -45,9 +45,9 @@ Read `docs/llms.txt`, then load only what's relevant:
    paths, or whose `triggers`/`description` match the change. Only consider docs
    whose `skills` includes `audit` (or omits `skills`, meaning all).
 
-Read the selected docs. **Do not read the whole corpus**, and **do not fall back
-to a fixed doc list** — that hardcoded list (and its blind spots for infra and
-security) is the gap this skill replaced.
+Read the selected docs, not the whole corpus. Choose them from the map each
+time rather than from a fixed list, which would miss areas such as infra and
+security.
 
 ### Phase 3 — Audit
 
@@ -71,5 +71,4 @@ basis for the audit.
   and selection model. If `docs/llms.txt` is missing, run
   `npm run generate:context-map`.
 - Selecting only relevant docs is the point — it keeps the audit fast and lets it
-  cover the whole guidance set (including infra/security) instead of a frozen
-  subset.
+  cover the whole guidance set (including infra/security).

@@ -100,9 +100,12 @@ Then run what the fixes touch, and iterate until green:
 - Flutter: `cd app && flutter analyze` and `flutter test` for the affected tests
 - Scripts / workflows: `npm run test:scripts`, `actionlint` if available
 
-If a fix cannot be made green after an honest attempt, revert it
-(`git reset --hard` to the last good commit) and move the finding to **For a
-person** with what you tried. Never leave the branch worse than you found it.
+If a fix cannot be made green after an honest attempt, undo that fix only and
+move the finding to **For a person** with what you tried: `git revert` it if it
+is committed, otherwise reverse your own edits. Do not use `git reset --hard`,
+or `git checkout` / `git restore` on whole files: the change under review may
+include uncommitted work, which those would destroy. Never leave the branch
+worse than you found it.
 
 ## Phase 5 — Report
 
