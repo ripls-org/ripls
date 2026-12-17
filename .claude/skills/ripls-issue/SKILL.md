@@ -1,18 +1,18 @@
 ---
 name: ripls-issue
-description: Create a detailed implementation plan for a GitHub issue. Use this skill when the user types /ripls-issue, asks to "fix issue #X", "plan issue #X", "break down issue #X", "write up issue #X", or wants an analysis and implementation plan for a specific GitHub issue. Also triggers when the user says "look at issue #X and figure out how to solve it", "what's the plan for #X", or asks for a phased approach to an issue. Requires an issue number as input.
+description: Create a detailed implementation plan for an issue on the project's forge (Forgejo at code.ripls.org). Use this skill when the user types /ripls-issue, asks to "fix issue #X", "plan issue #X", "break down issue #X", "write up issue #X", or wants an analysis and implementation plan for a specific issue. Also triggers when the user says "look at issue #X and figure out how to solve it", "what's the plan for #X", or asks for a phased approach to an issue. Requires an issue number as input.
 ---
 
 # Issue Plan Skill
 
-Read a GitHub issue thoroughly — description, comments, and all context — then produce a structured planning document with problem analysis, potential solutions, recommendations, open questions, and a phased implementation plan.
+Read an issue thoroughly — description, comments, and all context — then produce a structured planning document with problem analysis, potential solutions, recommendations, open questions, and a phased implementation plan.
 
 ## Input
 
-The user provides a GitHub issue number and optionally one or more context documents. Examples:
-- `/issue-plan 757` — just the issue
-- `/issue-plan 757 docs/registration_and_login.md` — issue plus one context doc
-- `/issue-plan 757 docs/registration_and_login.md docs/auth_architecture.md` — issue plus multiple context docs
+The user provides an issue number and optionally one or more context documents. Examples:
+- `/ripls-issue 757` — just the issue
+- `/ripls-issue 757 docs/registration_and_login.md` — issue plus one context doc
+- `/ripls-issue 757 docs/registration_and_login.md docs/auth_architecture.md` — issue plus multiple context docs
 
 Extract the issue number and any file paths from whatever format the user provides. Anything that looks like a path (contains `/` or ends in `.md`) is a context doc.
 
@@ -24,6 +24,13 @@ Extract the issue number and any file paths from whatever format the user provid
    ```bash
    scripts/forge issue view <number> --json number,title,body,comments,labels,assignees,milestone,state,createdAt,updatedAt,url
    ```
+   Use `scripts/forge`, not `gh`: issues live on Forgejo. It needs
+   `FORGEJO_TOKEN` in the environment; if it is missing, ask the user to set it.
+
+   **Issue numbers restarted at 1 when the project moved to Forgejo.** A
+   reference such as `#2492` or `#3043` that is not in the current tracker is
+   from the old private one: treat it as history, look for a plan in
+   `docs/issues/<number>-*.md`, and don't fetch it.
 
 2. Read every comment — not just the description. Critical context, clarifications, and revised requirements often live in the comments. Pay attention to who said what; maintainer comments carry different weight than drive-by suggestions.
 
@@ -57,6 +64,10 @@ priorities — not just the issue text.
    a new endpoint → api_design, error_handling, security, testing) and skim each
    one's `docs/reviews/<dimension>_review_prompt.md` **"Areas to Review"** section
    so the plan designs for them up front.
+
+5. **Check the plan against `docs/independence.md`** (an architecture anchor).
+   If an option adds or deepens a dependency on an outside service, say so in
+   its Cons, and include an option that avoids it where one exists.
 
 Load only what's relevant — not the whole corpus. Manual context docs (Phase 1.5)
 are additive to whatever the map selects. Record the docs you loaded in the
@@ -93,7 +104,9 @@ plan's **Context docs** header. The full schema and selection model are in
    - Issue #42 "Add dark mode support" → `docs/issues/42-dark-mode.md`
    - Issue #183 "PostgreSQL connection pool exhaustion under load" → `docs/issues/183-db-pool-exhaustion.md`
 
-   Create the `docs/issues/` directory if it doesn't exist.
+   Create the `docs/issues/` directory if it doesn't exist. The repository is
+   public, so keep personal data, host details and account identifiers out of
+   the plan.
 
 8. Write the document using the template below.
 
@@ -189,10 +202,10 @@ increment — don't front-load all the work into phase 1.
 - **Issue has no body / description is empty:** Flag this in Open Questions. You can still plan based on the title and comments, but note the gap.
 - **Issue is enormous (epic-level):** If the issue covers too much ground for a single plan, say so and suggest breaking it into sub-issues first. Offer to help with that breakdown.
 - **`/ripls-audit` skill not available:** If the audit skill isn't installed or doesn't trigger, tell the user that the plan was created but the audit step couldn't run, and suggest they run it manually with `/ripls-audit docs/issues/<filename>`.
-- **File already exists for this issue:** If `docs/issues/<number>-*.md` already exists, don't overwrite it. Instead, use a versioned name: `757-mobile-login-v2.md`. Tell the user the previous version still exists so they can diff.
+- **File already exists for this issue:** If `docs/issues/<number>-*.md` already exists, don't overwrite it. Instead, use a versioned name: `757-mobile-login-v2.md`. Tell the user the previous version still exists so they can diff. First check its **Source** link: a plan whose source is on github.com is for an unrelated issue from the old tracker that happens to share the number, so ignore it and give the new plan a distinct slug instead of `-v2`.
 
 ## Tips for best results
 
-- The more detailed the GitHub issue, the better the plan. If an issue is vague, the Open Questions section will be long — that's a signal to go back and clarify the issue first.
+- The more detailed the issue, the better the plan. If an issue is vague, the Open Questions section will be long — that's a signal to go back and clarify the issue first.
 - Plans are living documents. After review, update the plan with decisions made and then use it as a reference during implementation.
 - The `/ripls-audit` step at the end catches architectural issues, security concerns, and alignment problems early — before any code is written.
