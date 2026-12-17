@@ -1,0 +1,26 @@
+Release 0.33.4
+
+
+Ripls no longer sends notifications by text message. This is the first step in making it depend on fewer outside companies.
+
+What’s Changed
+
+- No More Text Notifications: If you don’t have the app, invitations, reminders and activity now reach you by email only. If you signed up with a phone number and have neither the app nor an email on your account, you won’t get notifications; installing the app turns them back on. Adding an email to a phone account is planned. Signing in with a phone number works as before, and the verification code is the only text you will get (#113)
+
+- New Terms of Service: The app’s Terms link opens a short, general Terms of Service in place of the old text-message terms. The Privacy Policy is updated to match (#113)
+
+- Inviting Someone New: Picking a person who isn’t on Ripls yet now tells you to share the link with them, instead of saying that inviting them is “coming soon” (#113)
+
+Bug Fixes
+
+- Backup AI Provider: The OpenAI model Ripls used as its last backup for AI features was shut down by OpenAI on December 11, so that backup had stopped working. It now uses a current model (#117)
+
+Under the Hood
+
+- Standing on Our Own: The goal of depending on other companies as little as possible is written down, with a list of the outside services still in use and the plan for each (#116)
+
+- Twilio Removed: The text-message sender, its webhooks, opt-out records, settings and monitoring are gone. The server deletes the stored opt-out records when this version first starts (#113)
+
+- Automatic Reviews: Larger pull requests get an automatic first review (#100)
+
+- Toolchain: Flutter 3.50.3 and Gradle 9.9.4, plus seven routine dependency updates.
