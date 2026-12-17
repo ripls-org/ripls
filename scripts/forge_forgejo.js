@@ -4,8 +4,8 @@
  * forge_forgejo.js — the Forgejo side of scripts/forge (#3293).
  *
  * Each command here answers in the shape `gh` answers in, so a caller written
- * against `gh pr view --json …` reads the same fields on both forges. That
- * means translating in both directions:
+ * against `gh pr view --json …` needs no change. That means translating in
+ * both directions:
  *
  *   gh                               Forgejo REST
  *   state OPEN|CLOSED|MERGED         state open|closed, merged true|false
@@ -348,6 +348,11 @@ const commands = {
     return issue(await client.request('GET', `${r}/issues/${number}`));
   },
 
+  async labelList(client, repo, { limit = 30, fields }) {
+    const labels = await client.paginate(`${repoPath(repo)}/labels`, {}, limit);
+    return labels.map((l) => pick({ name: l.name, color: l.color, description: l.description || '' }, fields));
+  },
+
   async labelCreate(client, repo, { name, color = 'ededed', description = '', force }) {
     const payload = { name, color: `#${color.replace(/^#/, '')}`, description };
     const r = repoPath(repo);
@@ -428,13 +433,10 @@ async function orgMember(client, org, login) {
 }
 
 // --- lookups by id, for the agent's request validation ------------------------
-//
-// GitHub and Forgejo answer these two in the same REST shape, so one function
-// each serves both forges (forge.js feeds the GitHub one from `gh api`).
 
 function commentInfo(c) {
   // Forgejo fills pull_request_url for a comment on a pull request and leaves
-  // issue_url empty; GitHub always fills issue_url.
+  // issue_url empty.
   const url = c.pull_request_url || c.issue_url || '';
   const number = Number((url.match(/\/(\d+)$/) || [])[1]);
   return {
