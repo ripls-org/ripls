@@ -95,7 +95,7 @@ The recommended production setup uses `NewAllProvidersWithFallback()` from [serv
 **Result**:
 1. **Primary**: Gemini 3.1 Flash-Lite via Vertex AI — best accuracy-to-cost ratio on the small-model tier
 2. **Fallback**: Anthropic Claude Haiku 4.5 — on any error from primary
-3. **Tertiary fallback**: OpenAI GPT-5-mini (if configured)
+3. **Tertiary fallback**: OpenAI `gpt-5.6-luna` (if configured)
 
 The default was selected from the 2026-05-09 gear-image eval (#1777): Gemini 3.1 Flash-Lite scored 93.6% to Haiku's 84.9% on the small-model tier with comparable median latency and lower per-call cost, so the production config uses Flash-Lite as primary with Haiku fallback for resilience.
 
