@@ -156,8 +156,6 @@ following the `ripls-reviews` parallel pattern. Then:
 
 - Collect findings; **batch by domain** and land doc corrections in reviewable
   per-domain PRs, not one mega-PR.
-- This pass also fixes every stale path #2403 catalogs — verify those are covered,
-  then **close #2403** with a pointer to this work.
 - Stamp every doc the sweep verifies (establishes the baseline the ratchet and
   backstop diff against).
 - **Log honest coverage** — any doc skipped or capped — so "swept everything"

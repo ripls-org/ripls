@@ -99,8 +99,8 @@ ls -lh /tmp/flutter_*.log                                  # check staleness
 ## 5. Watch live
 
 When the user says "watch" or "keep an eye on it", use the Monitor tool with
-a `grep --line-buffered` filter — not `tail -f` (blocks). A good default
-filter for launch + errors:
+the filtered command below, not a foreground `tail -f` in Bash, which blocks.
+A good default filter for launch + errors:
 
 ```
 tail -f /tmp/flutter_<platform>.log | grep -E --line-buffered \

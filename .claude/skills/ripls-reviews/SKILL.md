@@ -46,8 +46,8 @@ into the backlog for a maintainer to prioritize.
    > more useful than a long one full of marginal findings — those create
    > triage noise and erode trust in the review pipeline.
    >
-   > Write your report to `docs/reviews/reports/{report_name}.md`. Be
-   > thorough and follow the output format specified in both documents."
+   > Write your report to `docs/reviews/reports/{report_name}.md`,
+   > following the output format specified in both documents."
 
 3. Wait for all agents to complete.
 
@@ -127,8 +127,8 @@ existing open issues by fingerprint, and creates new issues via `scripts/forge`.
 - **Fingerprint drift:** if a review author rewrites a fingerprint between
   runs, the skill will create a duplicate issue. The summary should make
   filed issues easy to scan so the user can spot dupes and close them.
-- **No `FORGEJO_TOKEN`:** skip Phase 3 entirely; tell the user to set it and
-  re-run with `--file-issues` (or just re-run).
+- **No `FORGEJO_TOKEN`:** skip Phase 3 entirely; tell the user to set it, then
+  run Phase 3 on the reports already written.
   The reports themselves are still valuable on their own.
 - **A review writes "_None this run._" under Issues to File:** that's a
   valid healthy outcome. Note it in the summary so the user knows the

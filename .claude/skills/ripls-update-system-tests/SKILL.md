@@ -28,7 +28,7 @@ For each document, extract every numbered workflow example including:
 
 Read the current integration tests:
 
-1. `server/integration_tests/helpers_test.go`
+1. `server/integration_tests/test_helpers.go`
 2. `server/integration_tests/loan_test.go`
 3. `server/integration_tests/giveaway_test.go`
 4. `server/integration_tests/request_test.go`
@@ -46,7 +46,7 @@ For each workflow category (loans, giveaways, requests, experiences):
    - **Divergent tests**: tests whose preconditions, steps, or postconditions don't match the doc
    - **Missing notification checks**: tests that don't verify the "Notifications sent" postconditions
 
-Present the diff summary to the user and get approval before making changes.
+Present the diff summary to the user, then add and update tests without waiting. Get approval before removing a test, because that drops coverage, and before changing the implementation or a workflow doc to resolve a mismatch, because that changes the product or its source of truth.
 
 ### Phase 4 — Implement changes
 
@@ -69,7 +69,7 @@ Fix any compilation errors or test failures. If a test fails because the impleme
 
 1. Try to fix the implementation, OR
 2. Fix the documentation if the doc was wrong, OR
-3. Add a TODO comment in the test explaining the divergence, with a permissive assertion
+3. Add a `TODO(#NNNN):` comment in the test, pointing at an open issue and explaining the divergence, with a permissive assertion
 
 ## Implementation guidelines
 
@@ -107,7 +107,7 @@ t.Run("Postcondition_NotificationsSent", func(t *testing.T) {
 When a test can't match the documented postcondition:
 
 ```go
-// TODO: Per docs/workflows/loan.md, gear should still be shared after return.
+// TODO(#NNNN): Per docs/workflows/loan.md, gear should still be shared after return.
 // Currently gear state is AVAILABLE instead of SHARED - investigate why.
 // For now, using permissive assertion.
 if gear.State != models.GearState_GEAR_STATE_SHARED {
@@ -117,7 +117,7 @@ if gear.State != models.GearState_GEAR_STATE_SHARED {
 
 ### Shared helpers
 
-Shared infrastructure belongs in `helpers_test.go`:
+Shared infrastructure belongs in `test_helpers.go`:
 
 - `startTestServer` / `startTestServerWithLogCapture`
 - `registerFirstUser` / `registerUserByInvite`
