@@ -10,6 +10,7 @@ These screens handle all pre-authenticated flows: sign-in, phone verification, r
 
 - **`login_screen.dart`** — entry point for returning users; supports OIDC sign-in and phone-based login. Accepts an optional `redirectTo` path for deep-link handling.
 - **`phone_auth_screen.dart`** — phone number entry and SMS verification code input.
+- **`email_auth_screen.dart`** — email-code sign-in and sign-up; `EmailAuthScreen.attach` runs the same steps to add an address to the signed-in account.
 - **`register_screen.dart`** — new user profile setup (name, photo) after initial auth.
 - **`invitation_landing_screen.dart`** — resolves an invite short code, prompts unauthenticated users to sign in or register, then adds them to the invited community.
 - **`forgot_password_screen.dart`** — initiates a password reset email.

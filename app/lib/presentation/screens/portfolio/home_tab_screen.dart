@@ -16,6 +16,7 @@ import 'package:ripls/presentation/viewmodels/home_tab_view_model.dart';
 import 'package:ripls/presentation/widgets/accessibility/tappable.dart';
 import 'package:ripls/presentation/widgets/adaptive/content_column.dart';
 import 'package:ripls/presentation/widgets/destination_header.dart';
+import 'package:ripls/presentation/widgets/home/add_email_prompt.dart';
 import 'package:ripls/presentation/widgets/home/community_pulse_section.dart';
 import 'package:ripls/presentation/widgets/home/home_decision_copy.dart';
 import 'package:ripls/presentation/widgets/home/home_editorial_row.dart';
@@ -128,6 +129,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
           padding: EdgeInsets.zero,
           children: [
             ContentColumn(child: _buildGreeting(context)),
+            const ContentColumn(child: AddEmailPrompt()),
             if (sectionsEmpty)
               ContentColumn(
                 child: HomeZeroStateCard(

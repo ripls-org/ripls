@@ -134,7 +134,7 @@ func (s *Service) EmailRegister(
 		// Bootstrap user - just insert user and generate tokens.
 		_, err := s.storage.Insert(ctx, user)
 		if err != nil {
-			return nil, connecterr.Internal(ctx, "EmailRegister", err, "detail", "failed to create user")
+			return nil, createUserError(ctx, "EmailRegister", err)
 		}
 
 		accessToken, err = s.authTokenConfig.GenerateToken(user.Id, user.Email, user.Role)
@@ -150,10 +150,10 @@ func (s *Service) EmailRegister(
 
 	// Promote any provisional placeholders seeded for this email — in this
 	// community or any other — into the new real account (EMAIL-1b), the email
-	// analog of PhoneRegister's promoteProvisionalByPhone. Best-effort: a failure
+	// analog of PhoneRegister's provisional.PromoteByPhone. Best-effort: a failure
 	// is logged inside the helper but never blocks a successful registration (the
 	// link-tied merge in completeRegistration is independent).
-	s.promoteProvisionalByEmail(ctx, user)
+	provisional.PromoteByEmail(ctx, s.storage, s.bus, user)
 
 	logger := logging.LoggerWithContext(ctx)
 	logger.InfoContext(ctx, "user registered",
@@ -274,10 +274,9 @@ func (s *Service) OIDCRegister(
 	}
 
 	// Promote any provisional placeholders seeded for this email into the new
-	// account (EMAIL-1b). An OIDC email is provider-verified, so this is the true
-	// analog of phone-OTP promotion (cf. the accepted-risk note on
-	// promoteProvisionalByEmail for the unverified email/password path).
-	s.promoteProvisionalByEmail(ctx, user)
+	// account (EMAIL-1b). It does nothing unless the provider asserted the email
+	// is verified, which makes it the true analog of phone-OTP promotion.
+	provisional.PromoteByEmail(ctx, s.storage, s.bus, user)
 
 	logger := logging.LoggerWithContext(ctx)
 	logger.InfoContext(ctx, "user registered",
@@ -524,90 +523,18 @@ func (s *Service) recordCommunityEvent(ctx context.Context, communityID string, 
 	}
 }
 
-// promoteProvisionalByEmail is the email analog of promoteProvisionalByPhone
-// (EMAIL-1b): it claims every provisional placeholder seeded for a registering
-// email address, across all communities — joining the real user to each
-// provisional user's community and merging its activity history into the real
-// account. This turns a deviceless, email-keyed invitee into a full member the
-// instant they register, including in communities they were invited to but did
-// not register through.
-//
-// It requires the account's email to have been *proven* — via a mailed one-time
-// code or an identity provider's verified claim — and does nothing otherwise.
-// That gate is what closes "email shadowing" (#2571): before it, an
-// email/password registration proved nothing about the address, so anyone could
-// register someone else's address and absorb the placeholders keyed to it.
-//
-// The gate is belt-and-braces rather than the only defence. Every path that
-// reaches here now establishes ownership first, so an unverified caller should
-// be impossible; the check makes that a property of this function instead of a
-// property of its callers, and the accompanying test fails if a future caller
-// forgets.
-//
-// It is best-effort and idempotent, mirroring promoteProvisionalByPhone: the
-// membership join is guarded by an existence check and the merge re-checks
-// claimed state, so a partial run (e.g. the link-tied provisional user already
-// merged by completeRegistration) is safe and registration still succeeds.
-// Genuine failures are logged loudly so data bugs stay visible.
-func (s *Service) promoteProvisionalByEmail(ctx context.Context, user *models.User) {
-	userID := user.Id
-	logger := logging.LoggerWithContext(ctx).With(
-		"operation", "promoteProvisionalByEmail",
-		"user_id", userID,
-		"email", logging.MaskEmail(user.Email),
-	)
-
-	// The gate. It reads the account's own stamp rather than taking the
-	// caller's word for it, so there is no argument a caller could get wrong.
-	if user.EmailVerifiedAtUnixSec == nil {
-		logger.InfoContext(ctx, "skipping provisional promotion: email not verified")
-		return
+// createUserError turns a failed user insert into the error to return. Every
+// register RPC looks for an existing account first, but two requests for one
+// address can both pass that check; the index then rejects the second, which is
+// the same answer the check would have given.
+func createUserError(ctx context.Context, operation string, err error) error {
+	if storage.IsUniqueViolation(err, storage.UserEmailIndex) {
+		logging.LoggerWithContext(ctx).WarnContext(ctx, "registration_rejected_duplicate_email",
+			"operation", operation, "reason", "race")
+		return connect.NewError(connect.CodeAlreadyExists,
+			fmt.Errorf("an account already exists for this email — please sign in"))
 	}
-
-	// Match against the same normalized form used when the handle was stored.
-	normalized := auth.NormalizeEmail(user.Email)
-	if normalized == "" {
-		return
-	}
-
-	provs, err := provisional.FindUnclaimedByEmail(ctx, s.storage, normalized)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to look up provisional users for promotion", "error", err)
-		return
-	}
-	if len(provs) == 0 {
-		return
-	}
-
-	promoted := 0
-	for _, prov := range provs {
-		isMember, err := auth.IsMemberOfCommunity(ctx, s.storage, prov.CommunityId, userID)
-		if err != nil {
-			logger.ErrorContext(ctx, "failed to check membership during promotion",
-				"community_id", prov.CommunityId, "provisional_user_id", prov.Id, "error", err)
-			continue
-		}
-		if !isMember {
-			if err := s.addUserToCommunity(ctx, userID, prov.CommunityId, prov.CreatedByUserId); err != nil {
-				logger.ErrorContext(ctx, "failed to join community during promotion",
-					"community_id", prov.CommunityId, "provisional_user_id", prov.Id, "error", err)
-				continue
-			}
-			// Surface the new member to the community exactly like an invite-link join.
-			s.recordCommunityEvent(ctx, prov.CommunityId,
-				models.CommunityEventType_COMMUNITY_EVENT_TYPE_INVITATION_LINK_USED, userID, "", "")
-		}
-		if err := provisional.MergeIntoUser(ctx, s.storage, prov.Id, userID); err != nil {
-			logger.ErrorContext(ctx, "failed to merge provisional user during promotion",
-				"community_id", prov.CommunityId, "provisional_user_id", prov.Id, "error", err)
-			continue
-		}
-		promoted++
-	}
-
-	if promoted > 0 {
-		logger.InfoContext(ctx, "promoted provisional users on email registration", "count", promoted)
-	}
+	return connecterr.Internal(ctx, operation, err, "detail", "failed to create user")
 }
 
 // completeRegistration handles the common registration flow: insert user, join community,
@@ -628,12 +555,10 @@ func (s *Service) completeRegistration(ctx context.Context, user *models.User, i
 
 	// Insert user into database
 	if _, err := s.storage.Insert(ctx, user); err != nil {
-		return "", "", connecterr.Internal(ctx, "completeRegistration", err, "detail",
-
-			// Auto-join user to the community (skip if no community ID)
-			"failed to create user")
+		return "", "", createUserError(ctx, "completeRegistration", err)
 	}
 
+	// Auto-join user to the community (skip if no community ID)
 	if invitation.CommunityId != "" {
 		if err := s.addUserToCommunity(ctx, user.Id, invitation.CommunityId, invitation.InviterId); err != nil {
 			return "", "", connecterr.Internal(ctx, "completeRegistration", err, "detail", "failed to add user to community")

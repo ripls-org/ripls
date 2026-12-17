@@ -21,7 +21,7 @@ func setupTestService(t *testing.T) (*Service, *auth.UserManager, *storage.Proto
 
 	// Create user service. Phone auth + bus are nil here: the default helper
 	// covers the non-phone RPCs. AddPhoneNumber tests use setupPhoneTestService.
-	service := New(userManager, sqlStorage, nil, nil)
+	service := New(userManager, sqlStorage, nil, testTokenConfig, nil)
 
 	return service, userManager, sqlStorage
 }

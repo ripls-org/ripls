@@ -108,6 +108,21 @@ message AddPhoneNumberResponse {
   string phone_number = 1;
 }
 
+// Request to add a verified email address to the calling user's account.
+// The address is read from the proof token; it always applies to the
+// authenticated caller and cannot target another account.
+message AddEmailAddressRequest {
+  // Proof that the caller receives mail at the address, from
+  // LoginService.VerifyEmailCode.
+  string email_proof_token = 1;
+}
+
+// Response after adding an email address.
+message AddEmailAddressResponse {
+  // The email address now set on the account.
+  string email = 1;
+}
+
 // Request to get aggregate user statistics.
 message GetUserStatsRequest {
   string user_id = 1;
@@ -203,6 +218,13 @@ service UserService {
   // continues to work. Fails if the number already belongs to a different
   // account.
   rpc AddPhoneNumber(AddPhoneNumberRequest) returns (AddPhoneNumberResponse);
+
+  // Adds a verified email address to the calling user's account as an
+  // additional sign-in method; the account's existing sign-in method
+  // continues to work. Adding the address the account already has succeeds.
+  // Fails if the address belongs to a different account, or if the account
+  // already has a different address.
+  rpc AddEmailAddress(AddEmailAddressRequest) returns (AddEmailAddressResponse);
 
   // Gets aggregate statistics and impact metrics for a user.
   rpc GetUserStats(GetUserStatsRequest) returns (GetUserStatsResponse);

@@ -106,10 +106,54 @@ func PromoteByPhone(ctx context.Context, store *storage.ProtoSQLStorage, publish
 		logger.ErrorContext(ctx, "failed to look up provisional users for promotion", "error", err)
 		return
 	}
-	if len(provs) == 0 {
+	promote(ctx, store, publisher, logger, userID, provs)
+}
+
+// PromoteByEmail is the email analog of PromoteByPhone (EMAIL-1b): it claims
+// every provisional placeholder seeded for the account's email address, across
+// all communities. It is shared by registration (login.Service.EmailRegister
+// and OIDCRegister) and add-email-to-existing-account
+// (user.Service.AddEmailAddress), and is best-effort and idempotent in the same
+// way.
+//
+// It requires the account's email to have been *proven* — by a mailed one-time
+// code or an identity provider's verified claim — and does nothing otherwise.
+// That closes "email shadowing" (#2571), where anyone could register someone
+// else's address and absorb the placeholders keyed to it. Every caller proves
+// ownership first; checking again here keeps a future caller that forgets from
+// reopening the hole. It reads the account's own stamp, so there is no argument
+// a caller could get wrong.
+func PromoteByEmail(ctx context.Context, store *storage.ProtoSQLStorage, publisher cebus.Publisher, user *models.User) {
+	logger := logging.LoggerWithContext(ctx).With(
+		"operation", "provisional.PromoteByEmail",
+		"user_id", user.Id,
+		"email", logging.MaskEmail(user.Email),
+	)
+
+	if user.EmailVerifiedAtUnixSec == nil {
+		logger.InfoContext(ctx, "skipping provisional promotion: email not verified")
 		return
 	}
 
+	// Match against the same normalized form used when the handle was stored.
+	provs, err := FindUnclaimedByEmail(ctx, store, auth.NormalizeEmail(user.Email))
+	if err != nil {
+		logger.ErrorContext(ctx, "failed to look up provisional users for promotion", "error", err)
+		return
+	}
+	promote(ctx, store, publisher, logger, user.Id, provs)
+}
+
+// promote joins the user to each placeholder's community and merges the
+// placeholder into the account. A failure on one is logged and the rest go on.
+func promote(
+	ctx context.Context,
+	store *storage.ProtoSQLStorage,
+	publisher cebus.Publisher,
+	logger *logging.Logger,
+	userID string,
+	provs []*models.ProvisionalUser,
+) {
 	promoted := 0
 	for _, prov := range provs {
 		isMember, err := auth.IsMemberOfCommunity(ctx, store, prov.CommunityId, userID)
@@ -136,7 +180,7 @@ func PromoteByPhone(ctx context.Context, store *storage.ProtoSQLStorage, publish
 	}
 
 	if promoted > 0 {
-		logger.InfoContext(ctx, "promoted provisional users on phone verification", "count", promoted)
+		logger.InfoContext(ctx, "promoted provisional users", "count", promoted)
 	}
 }
 

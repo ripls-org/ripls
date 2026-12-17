@@ -6,12 +6,14 @@ import 'package:ripls/core/theme/gen/overlay_tokens.gen.dart';
 import 'package:ripls/core/utils/image_cache_keys.dart';
 import 'package:ripls/core/utils/navigation_helpers.dart';
 import 'package:ripls/presentation/screens/auth/phone_auth_screen.dart';
+import 'package:ripls/presentation/screens/profile/add_email_screen.dart';
 import 'package:ripls/presentation/viewmodels/user_profile_view_model.dart';
 import 'package:ripls/presentation/widgets/accessibility/icon_action.dart';
 import 'package:ripls/presentation/widgets/accessibility/show_accessible_modal.dart';
 import 'package:ripls/presentation/widgets/accessibility/tappable.dart';
 import 'package:ripls/presentation/widgets/chat/cached_media_image.dart';
 import 'package:ripls/presentation/widgets/keyboard_dismiss_wrapper.dart';
+import 'package:ripls/presentation/widgets/settings/profile_contact_row.dart';
 import 'package:ripls/services/providers.dart';
 
 /// ProfileEditScreen allows users to edit their profile information.
@@ -37,6 +39,12 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
   /// Read from a self GetUser fetch (the only place phone_number is exposed);
   /// drives the add-vs-show state of the phone row.
   String? _phoneNumber;
+
+  /// The account's email address, from the same read.
+  String? _email;
+
+  /// Whether that read succeeded. Until then an empty [_email] says nothing.
+  bool _contactLoaded = false;
 
   @override
   void initState() {
@@ -65,21 +73,25 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
 
     // Load user data into form fields
     _loadUserData();
-    await _loadPhoneNumber();
+    await _loadContact();
   }
 
-  /// Reads the current phone number from the cached self GetUser (the only
-  /// response that carries phone_number; the viewmodel's profile load has
-  /// usually warmed this cache already). Best-effort: on failure the row stays
-  /// in its "Add phone number" state.
-  Future<void> _loadPhoneNumber() async {
+  /// Reads the phone number and email from the cached self GetUser (the only
+  /// response that carries them; the viewmodel's profile load has usually
+  /// warmed this cache already). Best-effort: on failure the rows stay in their
+  /// "Add" state.
+  Future<void> _loadContact() async {
     try {
       final user = await ref.read(userRepositoryProvider).get(widget.userId);
       if (mounted) {
-        setState(() => _phoneNumber = user.phoneNumber);
+        setState(() {
+          _phoneNumber = user.phoneNumber;
+          _email = user.email;
+          _contactLoaded = true;
+        });
       }
     } catch (_) {
-      // Leave _phoneNumber null; the row falls back to the add affordance.
+      // Leave both null; the rows fall back to the add affordance.
     }
   }
 
@@ -95,6 +107,13 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     );
     if (newPhone != null && newPhone.isNotEmpty && mounted) {
       setState(() => _phoneNumber = newPhone);
+    }
+  }
+
+  Future<void> _onAddEmailTapped() async {
+    final email = await AddEmailScreen.open(context);
+    if (email != null && email.isNotEmpty && mounted) {
+      setState(() => _email = email);
     }
   }
 
@@ -406,7 +425,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                       const SizedBox(height: 16),
                       _buildCharacterCount(),
                       const SizedBox(height: 24),
-                      _buildPhoneRow(),
+                      _buildContactRows(),
                     ],
                   ),
                 ),
@@ -536,58 +555,33 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     );
   }
 
-  /// Low-prominence row to attach a phone number to the account. Shows the
-  /// current number with a check when one is set, otherwise an "Add phone
-  /// number" affordance. Tapping opens the phone-OTP flow in attach mode.
-  Widget _buildPhoneRow() {
-    final hasPhone = (_phoneNumber ?? '').isNotEmpty;
-    final title = hasPhone
-        ? context.l10n.profilePhoneNumber
-        : context.l10n.profileAddPhoneNumber;
-    return Tappable(
-      semanticsLabel: title,
-      semanticsIdentifier: 'profile-add-phone',
-      onTap: _onAddPhoneTapped,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppColors.surface(context),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border(context)),
+  /// Low-prominence rows for the account's phone number and email address. A
+  /// phone can be added or changed. An email can only be added: changing one is
+  /// not supported, so the row does nothing once it is set.
+  Widget _buildContactRows() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ProfileContactRow(
+          icon: Icons.phone_outlined,
+          label: context.l10n.profilePhoneNumber,
+          addLabel: context.l10n.profileAddPhoneNumber,
+          value: _phoneNumber,
+          onTap: _onAddPhoneTapped,
+          semanticsIdentifier: 'profile-add-phone',
         ),
-        child: Row(
-          children: [
-            Icon(Icons.phone_outlined, color: AppColors.textSecondary(context)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(color: AppColors.textPrimary(context)),
-                  ),
-                  if (hasPhone) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      _phoneNumber!,
-                      style: TextStyle(
-                        color: AppColors.textSecondary(context),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (hasPhone)
-              Icon(Icons.check_circle,
-                  color: AppColors.primary(context), size: 20)
-            else
-              Icon(Icons.chevron_right, color: AppColors.textTertiary(context)),
-          ],
+        const SizedBox(height: 12),
+        ProfileContactRow(
+          icon: Icons.mail_outline,
+          label: context.l10n.profileEmail,
+          addLabel: context.l10n.profileAddEmail,
+          value: _email,
+          onTap: _contactLoaded && (_email ?? '').isEmpty
+              ? _onAddEmailTapped
+              : null,
+          semanticsIdentifier: 'profile-add-email',
         ),
-      ),
+      ],
     );
   }
 

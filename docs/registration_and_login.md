@@ -313,7 +313,7 @@ layer rather than exercising a branch production no longer has.
    - Record `COMMUNITY_EVENT_TYPE_INVITATION_LINK_USED` event (with token and optional gear_id)
    - Generate JWT access token and refresh token
    - **Note**: Invitation link is NOT deleted (remains reusable)
-4. Promotes provisional placeholders seeded for this email (`promoteProvisionalByEmail`): claims every unclaimed email-keyed provisional user across **all** communities, joining the new account to each and merging its activity history (the email analog of `provisional.PromoteByPhone`). Idempotent and best-effort. **Gated on `User.email_verified_at_unix_sec` being set** (#2571) — a registration that did not prove ownership of the address promotes nothing, which is what closes the former "email shadowing" risk. The gate reads the stamp off the account rather than trusting a caller-supplied flag. See [single_player_mode.md](single_player_mode.md) → *Claiming*.
+4. Promotes provisional placeholders seeded for this email (`provisional.PromoteByEmail`): claims every unclaimed email-keyed provisional user across **all** communities, joining the new account to each and merging its activity history (the email analog of `provisional.PromoteByPhone`). Idempotent and best-effort. **Gated on `User.email_verified_at_unix_sec` being set** (#2571) — a registration that did not prove ownership of the address promotes nothing, which is what closes the former "email shadowing" risk. The gate reads the stamp off the account rather than trusting a caller-supplied flag. See [single_player_mode.md](single_player_mode.md) → *Claiming*.
 
 #### Google Sign-In (OIDC) Registration
 
@@ -338,7 +338,7 @@ layer rather than exercising a branch production no longer has.
    - Record `COMMUNITY_EVENT_TYPE_INVITATION_LINK_USED` event
    - Generate JWT access token and refresh token
    - **Note**: Invitation link is NOT deleted (remains reusable)
-7. Promotes provisional placeholders seeded for this email (`promoteProvisionalByEmail`), the same cross-community claim as email/password registration. An OIDC email is provider-verified, so this is the true analog of phone-OTP promotion.
+7. Promotes provisional placeholders seeded for this email (`provisional.PromoteByEmail`), the same cross-community claim as email/password registration. An OIDC email is provider-verified, so this is the true analog of phone-OTP promotion.
 
 #### Apple Sign-In (OIDC) Registration
 
@@ -630,14 +630,17 @@ credential**:
 
 Phone (#2596) and email (#2571) are both credential-based now. Only the OIDC gate
 still matches on `auth_method`; relaxing it (to enable add-OIDC to a phone-first
-account) is the remaining symmetric work, along with `AddEmailAddress`, the
-inverse of `AddPhoneNumber`.
+account) is the remaining symmetric work.
 
 **Security invariant.** Every credential column is written only by an
 ownership-proving path:
 
 - `User.phone_number` — `PhoneRegister` and `AddPhoneNumber`, both gated by a
   verified Firebase phone-OTP token; `SaveUser` cannot set a phone.
+- `User.email` — `EmailRegister`, `OIDCRegister` and `AddEmailAddress`.
+  `SaveUser` cannot set an email. A unique index (`idx_user_email_unique`) keeps
+  one address on one live account, because two requests can pass the "is it
+  taken?" check together.
 - `User.email_verified_at_unix_sec` — a completed email one-time code, or an
   identity provider's `email_verified` claim. Profile edits never set it.
 
@@ -678,6 +681,34 @@ An email/OIDC user can attach a verified phone number to their account as an
 `phone_number` is returned on `GetUser` only for a self-fetch (the same
 PII-self-only rule as `email`), so the settings UI can show whether a phone is
 already attached.
+
+### Adding an Email Address to an Existing Account
+
+**Client:** `app/lib/presentation/screens/profile/add_email_screen.dart`
+**Server:** `server/services/user/add_email_address.go` (`UserService.AddEmailAddress`)
+
+The inverse of the above, for someone who signed up by phone (#113). It gives
+them a second way to sign in and a way to be reached without the app.
+
+1. From the profile-edit screen, or the dismissible prompt on Home that people
+   without an email see, `EmailAuthScreen.attach` runs the email-code flow
+   (`RequestEmailCode`, `VerifyEmailCode`) and gets an `email_proof_token`.
+2. It calls `UserService.AddEmailAddress` with the token. Like `AddPhoneNumber`,
+   the RPC always targets the caller. The address is read from the token, so the
+   request can't name a different one.
+3. The server sets `email` and `email_verified_at_unix_sec`, leaves
+   `auth_method` alone, and claims invitations sent to the address through
+   `provisional.PromoteByEmail`.
+
+| Case | Error |
+|---|---|
+| No token, or a bad, expired or wrong kind of token | `InvalidArgument`. Not `Unauthenticated`: the session is fine, and the app signs the person out on that code |
+| The address is on another account | `AlreadyExists` |
+| The account already has a different address | `FailedPrecondition` |
+
+Adding the address the account already has succeeds and changes nothing. Changing
+an address is not supported. Success is logged as `email_added` and refusals as
+`add_email_rejected` with a reason; both mask the address.
 
 ---
 

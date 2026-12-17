@@ -733,6 +733,12 @@ func schemaIndexStatements() []string {
 		`CREATE INDEX IF NOT EXISTS idx_community_event_occurred ON "community_event" (occurred_at_unix_sec DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_chat_message_sent ON "chat_message" (sent_at_unix_sec DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_user_created_at ON "user" (created_at DESC)`,
+		// One address, one live account. Every writer checks first, but two
+		// requests can pass that check together, and then GetUserByEmail finds
+		// two rows and neither account can sign in by email. Partial: accounts
+		// without an email store '', and a deleted account frees its address.
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + UserEmailIndex + ` ON "user" (email)
+		   WHERE email <> '' AND COALESCE(deleted_deleted_at_unix_sec, 0) = 0`,
 		`CREATE INDEX IF NOT EXISTS idx_refresh_token_created ON "refresh_token" (created_at_unix_sec DESC, user_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_waitlist_entry_created ON "waitlist_entry" (created_at_unix_sec DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_pending_password_reset_created ON "pending_password_reset" (created_at_unix_sec DESC)`,

@@ -1,8 +1,10 @@
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ripls/core/errors/rpc_error_handler.dart';
 import 'package:ripls/core/extensions/l10n_extensions.dart';
 import 'package:ripls/core/utils/toast_helper.dart';
+import 'package:ripls/presentation/viewmodels/add_email_view_model.dart';
 import 'package:ripls/presentation/widgets/accessibility/semantic_announcer.dart';
 import 'package:ripls/presentation/widgets/auth/otp_code_field.dart';
 import 'package:ripls/services/auth_service.dart';
@@ -35,12 +37,20 @@ enum EmailAuthStep {
 /// leak who has an account. So: verify first, then try to register, and treat
 /// an "already exists" as a returning member and log them in with the proof
 /// already in hand — the same fallback `PhoneAuthScreen` uses (#2492).
+///
+/// [EmailAuthScreen.attach] runs the same address and code steps for someone
+/// already signed in, and adds the address to their account instead (#113).
 class EmailAuthScreen extends ConsumerStatefulWidget {
   /// Invitation short code threaded into registration (empty when none).
   final String? shortCode;
 
-  /// Called once the session is saved, so the host navigates itself.
-  final VoidCallback onAuthenticated;
+  /// Called once the session is saved, so the host navigates itself. Null in
+  /// attach mode.
+  final VoidCallback? onAuthenticated;
+
+  /// Called with the address once it is on the signed-in account. Set only in
+  /// attach mode.
+  final ValueChanged<String>? onAttached;
 
   /// Whether this host can only sign in, never register.
   ///
@@ -56,11 +66,23 @@ class EmailAuthScreen extends ConsumerStatefulWidget {
 
   const EmailAuthScreen({
     super.key,
-    required this.onAuthenticated,
+    required VoidCallback this.onAuthenticated,
     this.shortCode,
     this.submitLabel,
     this.requireExistingAccount = false,
-  });
+  }) : onAttached = null;
+
+  /// Adds the address to the signed-in account. There is no name step and no
+  /// change of session.
+  const EmailAuthScreen.attach({
+    super.key,
+    required ValueChanged<String> this.onAttached,
+  })  : onAuthenticated = null,
+        shortCode = null,
+        submitLabel = null,
+        requireExistingAccount = false;
+
+  bool get isAttach => onAttached != null;
 
   @override
   ConsumerState<EmailAuthScreen> createState() => _EmailAuthScreenState();
@@ -147,6 +169,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
 
       setState(() {
         _step = EmailAuthStep.code;
+        _emailProofToken = null;
         _devCode = result.devCode;
         // Fill it in rather than only showing it: on a dev server the code is
         // pure ceremony, and typing it back is the one step that makes
@@ -167,6 +190,14 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
     });
 
     try {
+      // A code works once. If it was accepted but adding the address then
+      // failed, trying again must reuse the proof, not the spent code.
+      final heldProof = _emailProofToken;
+      if (widget.isAttach && heldProof != null) {
+        await _attach(heldProof);
+        return;
+      }
+
       final proof = await ref
           .read(authServiceProvider)
           .verifyEmailCode(email: _email, code: _codeController.text.trim());
@@ -182,6 +213,11 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
       }
 
       _emailProofToken = proof.emailProofToken;
+
+      if (widget.isAttach) {
+        await _attach(proof.emailProofToken!);
+        return;
+      }
 
       // A returning member already has a name — asking for one is both
       // pointless and alarming ("why is my login asking who I am?"). Sign them
@@ -202,6 +238,31 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
       setState(() => _step = EmailAuthStep.name);
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Adds the proven address to the signed-in account.
+  Future<void> _attach(String proofToken) async {
+    final outcome = await ref.read(addEmailProvider.notifier).add(proofToken);
+    if (!mounted) return;
+
+    final l10n = context.l10n;
+    switch (outcome) {
+      case AddEmailSuccess(:final email):
+        widget.onAttached!(email);
+      case AddEmailTaken():
+        setState(() => _errorMessage = l10n.addEmailTaken);
+      case AddEmailAlreadySet():
+        setState(() => _errorMessage = l10n.addEmailAlreadySet);
+      case AddEmailProofRejected():
+        setState(() {
+          _emailProofToken = null;
+          _errorMessage = l10n.emailAuthInvalidCode;
+        });
+      case AddEmailError(:final error):
+        setState(() => _errorMessage = RpcErrorHandler.localize(error, l10n));
+      case AddEmailIdle() || AddEmailInProgress():
+        break;
     }
   }
 
@@ -287,7 +348,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
     if (!mounted) return;
 
     ToastHelper.showSuccess(context, context.l10n.emailAuthWelcome(greetingName));
-    widget.onAuthenticated();
+    widget.onAuthenticated!();
   }
 
   Widget _buildError(BuildContext context) {
@@ -438,6 +499,8 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Keeps the auto-disposed notifier alive while its call is in flight.
+    if (widget.isAttach) ref.watch(addEmailProvider);
     return switch (_step) {
       EmailAuthStep.address => _buildAddressStep(context),
       EmailAuthStep.code => _buildCodeStep(context),

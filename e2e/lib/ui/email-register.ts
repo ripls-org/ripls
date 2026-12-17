@@ -156,3 +156,30 @@ export async function completeEmailRegister(
   await typeIntoStepField(page, opts.name);
   await nameStep.click();
 }
+
+const addEmailScreen = (page: Page) =>
+  page.locator('[flt-semantics-identifier="add-email-screen"]');
+
+type AttachOptions = Pick<CompleteEmailRegisterOptions, 'baseUrl' | 'specSlug' | 'email'>;
+
+/**
+ * Drive the add-email screen (EmailAuthScreen.attach) through address → code,
+ * starting from the address step, and submit the code. There is no name step.
+ * Says nothing about the outcome: use it directly when a refusal is expected.
+ */
+export async function submitEmailAttach(page: Page, opts: AttachOptions): Promise<void> {
+  await addEmailScreen(page).waitFor({ timeout: 20_000 });
+  await typeIntoStepField(page, opts.email);
+  await page.getByRole('button', { name: /email me a code/i }).click();
+
+  const verify = page.getByRole('button', { name: /^verify$/i });
+  await verify.waitFor({ timeout: 20_000 });
+  await typeIntoStepField(page, await readDevCode(opts));
+  await verify.click();
+}
+
+/** submitEmailAttach, then wait for the screen to close on success. */
+export async function completeEmailAttach(page: Page, opts: AttachOptions): Promise<void> {
+  await submitEmailAttach(page, opts);
+  await expect(addEmailScreen(page)).toHaveCount(0, { timeout: 20_000 });
+}

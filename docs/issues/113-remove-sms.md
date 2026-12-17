@@ -127,7 +127,8 @@ Option C keeps the cost and drops the benefit. Git history keeps the code.
 - [ ] Run the query below on prod as the read-only `ripls_reader` role
   (`infra/server/README.md`, *Read-only database access*). It returns totals
   only. It was written from the schema and has not been run.
-- [ ] Check for duplicate emails, which would block the unique index in Phase 1.
+- [x] Check for duplicate emails, which would block the unique index in Phase 1.
+  None in dev or prod on 2026-12-17.
 - [ ] Record the totals here. Never record names, numbers or addresses.
 
 ```sql
@@ -165,52 +166,52 @@ SELECT COUNT(*) AS duplicated_addresses FROM (
 second way to sign in.
 
 **Server tasks:**
-- [ ] Move `promoteProvisionalByEmail` to `provisional.PromoteByEmail`, beside
+- [x] Move `promoteProvisionalByEmail` to `provisional.PromoteByEmail`, beside
   `PromoteByPhone`. Keep its check that the email has been verified. Login calls
   the shared version.
-- [ ] Add `UserService.AddEmailAddress` (the name `registration_and_login.md`
+- [x] Add `UserService.AddEmailAddress` (the name `registration_and_login.md`
   already reserves for it) with its own messages: `AddEmailAddressRequest` holds
   `email_proof_token`, `AddEmailAddressResponse` holds `email`. The address is read from
   the token, so the request can't disagree with it. The account is always the
   caller's.
-- [ ] Implement it in `server/services/user/add_email_address.go`, modelled on
+- [x] Implement it in `server/services/user/add_email_address.go`, modelled on
   `add_phone.go`: validate the proof, check for another account, set `email` and
   `email_verified_at_unix_sec`, leave `auth_method` alone, then promote. Pass the
   token configuration to the user service.
-- [ ] Errors: missing token `InvalidArgument`; bad or expired token
-  `Unauthenticated`; address on another account `AlreadyExists`; caller already
+- [x] Errors: missing, bad or expired token `InvalidArgument` (not
+  `Unauthenticated`, on which the app signs the person out); address on another account `AlreadyExists`; caller already
   has a different email `FailedPrecondition`. Adding the same address again
   succeeds and changes nothing.
-- [ ] Add a unique index on `user.email` for live rows with an email, in
+- [x] Add a unique index on `user.email` for live rows with an email, in
   `schemaIndexStatements()`. Do this only once Phase 0 shows no duplicates: with
   duplicates the index is not created, the server starts anyway and logs an
   error, and the protection is silently missing. Return `AlreadyExists` when the
   index rejects a write, in registration too. There is no helper for recognising
   that database error yet; add a typed one in `server/storage`.
-- [ ] Rate-limit it like `AddPhoneNumber`. `RequestEmailCode` already has its own
+- [x] Rate-limit it like `AddPhoneNumber`. `RequestEmailCode` already has its own
   limits.
-- [ ] Log success and rejection with the address masked. This adds a way to sign
+- [x] Log success and rejection with the address masked. This adds a way to sign
   in, so it belongs in the security log.
-- [ ] Tests: success, bad proof, a session token used as a proof, address on
+- [x] Tests: success, bad proof, a session token used as a proof, address on
   another account, different email already set, repeat call, two callers racing
   for one address, invitations claimed, and sign-in by email code afterwards.
 
 **Client tasks:**
-- [ ] Give `EmailAuthScreen` an attach mode, as `PhoneAuthScreen` has: address,
+- [x] Give `EmailAuthScreen` an attach mode, as `PhoneAuthScreen` has: address,
   code, done, with no name step. Then refresh the access token. The call goes
   through a Notifier and `UserRepository`, which also refreshes the cached user;
   the older phone flow calls the service from the widget, and that should not be
   copied. Show localized messages chosen by error code, not the server's text.
-- [ ] Add an email row to `profile_edit_screen.dart` beside the phone row. Put
+- [x] Add an email row to `profile_edit_screen.dart` beside the phone row. Put
   both in a shared widget rather than copying it.
-- [ ] Show signed-in people with no email a prompt that can be dismissed: "Add an
+- [x] Show signed-in people with no email a prompt that can be dismissed: "Add an
   email so we can reach you." Place it outside `phone_auth_screen.dart`. It
   appears after the RSVP or join finishes, never before.
-- [ ] English and Spanish strings, screen-reader labels, and announcements for
+- [x] English and Spanish strings, screen-reader labels, and announcements for
   errors and success.
-- [ ] Tests: viewmodel or widget tests for attach mode, the row and the prompt,
+- [x] Tests: viewmodel or widget tests for attach mode, the row and the prompt,
   and one e2e test from phone sign-up to an added email.
-- [ ] Update `docs/registration_and_login.md`, including its list of the only
+- [x] Update `docs/registration_and_login.md`, including its list of the only
   paths allowed to write an email or phone, and the READMEs of the directories
   touched.
 

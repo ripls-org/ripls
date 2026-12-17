@@ -7,6 +7,7 @@ import 'package:ripls/data/gen/ripls/api/user.pb.dart' show User;
 import 'package:ripls/l10n/app_localizations.dart';
 import 'package:ripls/l10n/localization_delegates.dart';
 import 'package:ripls/presentation/screens/portfolio/home_tab_screen.dart';
+import 'package:ripls/presentation/viewmodels/add_email_view_model.dart';
 import 'package:ripls/presentation/viewmodels/feed_view_model.dart';
 import 'package:ripls/presentation/viewmodels/home_tab_view_model.dart';
 import 'package:ripls/presentation/widgets/home/home_empty_states.dart';
@@ -42,6 +43,11 @@ class _FakeAuth extends AuthStateNotifier {
       );
 }
 
+class _NoEmailPrompt extends AddEmailPromptNotifier {
+  @override
+  Future<bool> build() async => false;
+}
+
 void main() {
   Future<void> pump(WidgetTester tester, {required Size surface}) async {
     tester.view.physicalSize = surface;
@@ -57,6 +63,7 @@ void main() {
         ),
         feedProvider.overrideWith(_FakeFeed.new),
         authStateProvider.overrideWith(_FakeAuth.new),
+        addEmailPromptProvider.overrideWith(_NoEmailPrompt.new),
       ],
       child: MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,

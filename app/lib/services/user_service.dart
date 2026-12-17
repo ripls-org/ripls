@@ -121,6 +121,26 @@ class UserService {
     );
   }
 
+  /// AddEmailAddress attaches a verified email address to the current account
+  /// as an additional sign-in method. [emailProofToken] comes from verifying a
+  /// mailed code. Returns the address now set on the account.
+  ///
+  /// Throws [ServiceException]; callers choose copy by its code.
+  Future<String> addEmailAddress({required String emailProofToken}) async {
+    return RpcUtils.executeRpc(
+      () async {
+        final response = await _client.addEmailAddress(
+          AddEmailAddressRequest(emailProofToken: emailProofToken),
+          headers: _buildHeaders(),
+        );
+        return response.email;
+      },
+      _errorHandler,
+      onUnauthenticated: _onUnauthenticated,
+      operationName: 'AddEmailAddress',
+    );
+  }
+
   /// AddPhoneNumber attaches a verified phone number to the current account as
   /// an additional sign-in method; the account's existing sign-in method keeps
   /// working. [firebaseIdToken] is the phone OTP verification token. Returns the

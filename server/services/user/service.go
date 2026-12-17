@@ -26,20 +26,30 @@ type Service struct {
 	// phoneAuth verifies Firebase phone OTP tokens for AddPhoneNumber.
 	// Optional: nil (or a typed-nil verifier) disables the AddPhoneNumber RPC.
 	phoneAuth auth.PhoneTokenVerifier
-	// bus publishes the community-join event when AddPhoneNumber promotes a
-	// phone-keyed provisional. May be nil in tests (event is then inserted
-	// directly without notification fan-out).
+	// authTokenConfig verifies email proof tokens for AddEmailAddress. It must
+	// hold the secret the login service signs them with.
+	authTokenConfig *auth.TokenConfig
+	// bus publishes the community-join event when AddPhoneNumber or
+	// AddEmailAddress claims an invitation. May be nil in tests (event is then
+	// inserted directly without notification fan-out).
 	bus cebus.Publisher
 }
 
 // New creates a new user service.
-func New(userManager *auth.UserManager, sqlStorage *storage.ProtoSQLStorage, phoneAuth auth.PhoneTokenVerifier, bus cebus.Publisher) *Service {
+func New(
+	userManager *auth.UserManager,
+	sqlStorage *storage.ProtoSQLStorage,
+	phoneAuth auth.PhoneTokenVerifier,
+	authTokenConfig *auth.TokenConfig,
+	bus cebus.Publisher,
+) *Service {
 	return &Service{
-		userManager:  userManager,
-		storage:      sqlStorage,
-		storyStorage: storage.NewStoryStorage(sqlStorage),
-		phoneAuth:    phoneAuth,
-		bus:          bus,
+		userManager:     userManager,
+		storage:         sqlStorage,
+		storyStorage:    storage.NewStoryStorage(sqlStorage),
+		phoneAuth:       phoneAuth,
+		authTokenConfig: authTokenConfig,
+		bus:             bus,
 	}
 }
 
