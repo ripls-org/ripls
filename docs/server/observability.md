@@ -1343,15 +1343,13 @@ they just stay quiet (no Claude, no severity-specific labels).
 
 #### Bot identity vs `claude_plan_issue.yaml` self-trigger guard
 
-The Claude planning workflow skips events where
-`github.actor == 'ripls-agent[bot]'` (the coding agent's identity) so it
-doesn't re-fire on its own follow-up comments. Alerts are filed in the
-private Forgejo tracker as the `ripls-alerts` account, distinct from
-`ripls-agent[bot]`, so the guard would let the auto-filer through; but no
-workflow listens on that tracker today (see *Tracker authentication*
-above). If alerts are filed where the agent listens again, the filer's
-login must also be in the agent's trusted-bot list, since bots are refused
-for planning unless listed.
+The Claude planning workflow skips events from any account listed in the
+organization variable `BOT_LOGINS`, which includes the coding agent
+(`ripls-agent`), so it doesn't re-fire on its own follow-up comments. Alerts
+are filed in the private Forgejo tracker as the `ripls-alerts` account. No
+workflow listens on that tracker today (see *Tracker authentication* above).
+If alerts are filed where the agent listens again, check how `ripls-alerts` is
+treated: an account in `BOT_LOGINS` never starts a plan.
 
 ---
 
