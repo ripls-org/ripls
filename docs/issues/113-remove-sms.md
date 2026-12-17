@@ -7,6 +7,21 @@
 
 References such as #2492 and #2596 are to the old private tracker.
 
+## Decisions (2026-12-17)
+
+These override the phases below where they differ.
+
+- **No soak periods.** The app is dormant, so each change ships when its code is
+  ready. The release waits and the two-week watch are dropped.
+- **Order:** remove SMS first (Phases 2 to 4 together), then add an email
+  (Phase 1). The count in Phase 0 is no longer needed to choose the order; the
+  duplicate-address check still comes before the unique index.
+- **The table and column are dropped in the same release as the code.** The
+  deployment config stops enabling SMS in that change too, so a server that rolls
+  back cannot send texts even with an empty opt-out list.
+- **No export of the opt-out records.** The owner has saved them separately.
+- **The owner approves the new terms page** before it is merged.
+
 ## Problem Statement
 
 Ripls texts people who have no app installed, through Twilio. That takes a paid
