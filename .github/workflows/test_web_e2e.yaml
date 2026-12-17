@@ -42,7 +42,7 @@ on:
   # No path filter on PRs: this is a required check, so it must report on every
   # PR. The `changes` job gates the real work — a PR that doesn't touch the e2e
   # paths skips the `e2e` job, which reports success and satisfies the required
-  # check (the GitHub-recommended pattern for path-scoped required checks; #2287).
+  # check (#2287).
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -80,7 +80,7 @@ jobs:
   # Firebase web API key and the Google Maps keys from Secret Manager, so without
   # credentials there is no web bundle to test. Skip the job rather than spend
   # 35 minutes arriving at that conclusion — which is also the position every
-  # fork PR is in, since GitHub never passes secrets to one.
+  # fork PR is in, since it gets no secrets.
   #
   # A gate job rather than a job-level `if:`, because `secrets` is not a
   # context available there, and `changes` cannot host the check because it
@@ -360,13 +360,12 @@ jobs:
           docker rm -fv "${SMOKE_DB_NAME:-}" 2>/dev/null || true
 
   # Forgejo has no `workflow_run` trigger, so a failure here on a claude/* or
-  # renovate/* pull request is handed to its CI fixer by this job (#3293). It
-  # never runs on GitHub, where the fixers listen for workflow_run themselves.
+  # renovate/* pull request is handed to its CI fixer by this job (#3293).
   # See .github/scripts/ci_failure_hook.sh.
   fixer:
     name: Hand a failure to the CI fixer
     needs: [e2e]
-    if: ${{ failure() && github.server_url != 'https://github.com' && github.event_name == 'pull_request' }}
+    if: ${{ failure() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
@@ -395,7 +394,7 @@ jobs:
   settled:
     name: Checks settled
     needs: [fixer]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.server_url != 'https://github.com' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - run: "true"

@@ -3,31 +3,20 @@ name: Claude Fix CI Failure
 # Dispatcher for the fix-ci agent (#2970). When CI fails on a claude/* PR, the
 # agent investigates the failed run and pushes a fix or comments. It runs in
 # the private agent repo (vars.AGENT_REPO); this workflow holds no agent
-# secrets. `workflow_run` only fires in the repo that owns the failed run,
-# which is why this trigger stays here.
+# secrets.
 #
-# The run-name is part of the contract: "agent-dispatch fix-ci <failed run id>"
-# for CI failures, "<pr>" for manual runs. The agent checks the failed run is
-# on the PR's own branch and still at its head.
+# Forgejo cannot start a workflow when another one finishes. Instead, each
+# watched workflow ends with a job that runs .github/scripts/ci_failure_hook.sh
+# when it failed, which starts this one with the PR number and the failed run
+# id: the same two inputs a person supplies by hand.
+#
+# The run-name is part of the contract: "agent-dispatch fix-ci <pr>". The agent
+# checks the failed run is on the PR's own branch and still at its head, and
+# that the PR comes from this repository (a fork can name its branch claude/*).
 
-run-name: agent-dispatch fix-ci ${{ github.event.workflow_run.id || inputs.pr_number }}
+run-name: agent-dispatch fix-ci ${{ inputs.pr_number }}
 
 on:
-  workflow_run:
-    workflows:
-      - "Go Tests"
-      - "Flutter Tests"
-      - "Terraform Tests"
-      - "Test iOS Build"
-      - "Test Docker Build"
-      - "AI Provider Integration Tests"
-      - "Run End-to-End Tests on Dev"
-      # Added after a Web E2E failure on a claude/* PR went unnoticed here
-      # (#3305): the same three the Renovate fixer already watches.
-      - "Web E2E"
-      - "Cloud Functions Tests"
-      - "Check Versions"
-    types: [completed]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -41,68 +30,25 @@ on:
 
 jobs:
   dispatch:
-    # SAME-REPO ONLY: a fork can name its branch claude/*, so check where the
-    # head lives, not just the name. The agent re-checks.
-    #
-    # ON FORGEJO (#3293) there is no workflow_run. Each watched workflow ends
-    # with a job that calls ci_failure_hook.yaml, which starts this workflow by
-    # workflow_dispatch with the PR number and the failed run id: the same two
-    # inputs a person supplies by hand.
-    if: |
-      vars.AGENT_REPO != '' &&
-      (vars.AGENT_DISPATCH_APP_ID != '' || github.server_url != 'https://github.com') && (
-        github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'workflow_run' &&
-         github.event.workflow_run.conclusion == 'failure' &&
-         startsWith(github.event.workflow_run.head_branch, 'claude/') &&
-         github.event.workflow_run.head_repository.full_name == github.repository)
-      )
-    # GitHub-hosted on purpose: the sparse checkout below would leave its sparse
-    # config in a reused self-hosted workspace and poison later checkouts there
-    # (see the note in claude_fix_renovate_ci.yaml). Hosted runners are fresh.
+    if: vars.AGENT_REPO != ''
     runs-on: ubuntu-latest
     steps:
-      - name: Find the PR
-        id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          INPUT_PR: ${{ inputs.pr_number }}
-          WR_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: |
-          set -euo pipefail
-          if [ -n "${INPUT_PR:-}" ]; then
-            PR_NUMBER="$INPUT_PR"
-          else
-            PR_NUMBER=$(gh pr list --state open --head "$WR_HEAD_BRANCH" \
-              --json number --jq '.[0].number // empty')
-          fi
-          if [ -z "$PR_NUMBER" ]; then
-            echo "::notice::No open PR for branch ${WR_HEAD_BRANCH:-?}; nothing to do."
-          fi
-          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
-
       - name: Checkout dispatch action
-        if: steps.pr.outputs.number != ''
         uses: actions/checkout@v7
         with:
-          # `scripts` is for scripts/forge, which the action needs on Forgejo.
+          # `scripts` is for scripts/forge, which the action needs.
           sparse-checkout: |
             .github/actions/agent-dispatch
             scripts
           persist-credentials: false
 
       - name: Dispatch to the agent
-        if: steps.pr.outputs.number != ''
         uses: ./.github/actions/agent-dispatch
         with:
-          app-id: ${{ vars.AGENT_DISPATCH_APP_ID }}
-          private-key: ${{ secrets.AGENT_DISPATCH_PRIVATE_KEY }}
           dispatch-token: ${{ secrets.AGENT_DISPATCH_TOKEN }}
           agent-repo: ${{ vars.AGENT_REPO }}
-          # Not started by a person's comment; the gates above and the agent's
-          # own checks decide.
+          # Not started by a person's comment; the agent's own checks decide.
           trust: none
           mode: fix-ci
-          number: ${{ steps.pr.outputs.number }}
-          failed-run-id: ${{ github.event.workflow_run.id || inputs.failed_run_id }}
+          number: ${{ inputs.pr_number }}
+          failed-run-id: ${{ inputs.failed_run_id }}

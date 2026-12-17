@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# ci_failure_hook.sh — hand a failed CI run to its fixer, on a forge that has no
-# `workflow_run` trigger (#3293).
+# ci_failure_hook.sh — hand a failed CI run to its fixer (#3293).
 #
-# On GitHub, claude_fix_ci_failure and claude_fix_renovate_ci listen for
-# `workflow_run`, and this script does nothing. Forgejo has no such trigger, so
-# each watched workflow ends with a `fixer` job that runs this when an earlier
-# job failed on a pull request.
+# Forgejo cannot start a workflow when another one finishes, so each watched
+# workflow ends with a `fixer` job that runs this when an earlier job failed on
+# a pull request.
 #
 # It starts the matching dispatcher by workflow_dispatch: claude/* heads go to
 # claude_fix_ci_failure, renovate/* heads to claude_fix_renovate_ci. Everything
@@ -17,18 +15,14 @@
 # this is about is no longer in reach.
 #
 # Environment, all from the calling job:
-#   TOKEN            the job's own token; on Forgejo it may dispatch a workflow
-#                    in its own repository
+#   TOKEN            the job's own token; it may dispatch a workflow in its own
+#                    repository
 #   HEAD_REF         github.head_ref
 #   HEAD_REPO        github.event.pull_request.head.repo.full_name
 #   PR_NUMBER        github.event.pull_request.number
 #   DEFAULT_BRANCH   the branch whose copy of the dispatcher runs
 set -euo pipefail
 
-if [ "${GITHUB_SERVER_URL:-}" = "https://github.com" ]; then
-  echo "::notice::GitHub starts the fixers from workflow_run; nothing to do here."
-  exit 0
-fi
 if [ -z "${PR_NUMBER:-}" ] || [ "${HEAD_REPO:-}" != "$GITHUB_REPOSITORY" ]; then
   echo "::notice::Not a same-repository pull request; no fixer."
   exit 0

@@ -22,7 +22,7 @@ on:
   # No path filter on PRs: this is a required check, so it must report on every
   # PR. The `changes` job gates the real work — a PR that doesn't touch Go paths
   # skips the `test` job, which reports success and satisfies the required check
-  # (the GitHub-recommended pattern for path-scoped required checks; #2287).
+  # (#2287).
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -111,11 +111,10 @@ jobs:
 
       # The suite is already built to run without Google Cloud: VERTEX_AI_PROJECT
       # is a repo *variable* whose absence makes the Gemini tests self-skip, and
-      # the signed-URL test skips without real credentials. The one thing that was NOT built
-      # for it is this auth step, which errors on an empty input rather than
-      # doing nothing — so the whole job died at step 6 in the open-source repo
-      # and would die identically on any fork PR, since GitHub never passes
-      # secrets to those. Everything hermetic — Postgres testcontainers, lint,
+      # the signed-URL test skips without real credentials. The one thing that
+      # was NOT built for it is this auth step, which errors on an empty input
+      # rather than doing nothing — so the whole job would die on any fork PR,
+      # which gets no secrets. Everything hermetic — Postgres testcontainers, lint,
       # the proto gates, the bulk of the tests — works fine without it.
       #
       # `secrets` is not a context available to a step `if:`, hence the presence
@@ -208,10 +207,8 @@ jobs:
         run: go install github.com/gotesttools/gotestfmt/v2/cmd/gotestfmt@v2.5.0
 
       # Warm the testcontainer images into the HOST Docker daemon before the
-      # suite runs. Applies to a containerized runner fleet that mounts
-      # /var/run/docker.sock (which is how this repo's private deploy side runs
-      # CI); on a GitHub-hosted runner the guard below finds the images absent,
-      # pulls them once, and the rest is a no-op. So the shared
+      # suite runs. The runners are containers that mount the host's
+      # /var/run/docker.sock, so the shared
       # Postgres testcontainer (pgvector/pgvector:pg16 in server/storage/
       # testing.go) and the raw ContainerCreate in the cleanup test (alpine:3)
       # create containers on the HOST daemon — NOT inside this runner. Under the
@@ -312,13 +309,12 @@ jobs:
         uses: ./.github/actions/cleanup-test-postgres
 
   # Forgejo has no `workflow_run` trigger, so a failure here on a claude/* or
-  # renovate/* pull request is handed to its CI fixer by this job (#3293). It
-  # never runs on GitHub, where the fixers listen for workflow_run themselves.
+  # renovate/* pull request is handed to its CI fixer by this job (#3293).
   # See .github/scripts/ci_failure_hook.sh.
   fixer:
     name: Hand a failure to the CI fixer
     needs: [test]
-    if: ${{ failure() && github.server_url != 'https://github.com' && github.event_name == 'pull_request' }}
+    if: ${{ failure() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
@@ -347,7 +343,7 @@ jobs:
   settled:
     name: Checks settled
     needs: [fixer]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.server_url != 'https://github.com' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - run: "true"

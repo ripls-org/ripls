@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const { main, parseArgs, parseRemote, detect } = require('./forge.js');
 const { matchesSearch } = require('./forge_forgejo.js');
 
-const FORGEJO_ENV = { FORGE_KIND: 'forgejo', FORGE_URL: 'https://forge.example', FORGE_TOKEN: 't0ken', GH_REPO: 'org/app' };
+const FORGEJO_ENV = { FORGE_URL: 'https://forge.example', FORGE_TOKEN: 't0ken', GH_REPO: 'org/app' };
 
 // Shapes below are trimmed copies of real Forgejo 17 responses.
 function forgejoPull(overrides = {}) {
@@ -251,6 +251,13 @@ test('issue list with several labels keeps only issues carrying all of them', as
   assert.deepStrictEqual(JSON.parse(out), [{ number: 2 }]);
 });
 
+test('label list gives the fields asked for', async () => {
+  const { out } = await forge(['label', 'list', '--limit', '500', '--json', 'name'], {
+    'GET /repos/org/app/labels': [{ id: 1, name: 'auto-filed', color: 'ededed' }, { id: 2, name: 'bug', color: 'ff0000' }],
+  });
+  assert.deepStrictEqual(JSON.parse(out), [{ name: 'auto-filed' }, { name: 'bug' }]);
+});
+
 test('label create refuses a duplicate without --force and updates with it', async () => {
   const routes = {
     'GET /repos/org/app/labels': [{ id: 5, name: 'stage' }],
@@ -389,21 +396,6 @@ test('member takes the organization from --org when given', async () => {
   assert.match(asked, /\/orgs\/other\/members\/someone$/);
 });
 
-test('on GitHub, forge\'s own commands go through gh api', async () => {
-  const seen = [];
-  const spawn = (cmd, args) => {
-    seen.push(args);
-    return { status: 0 };
-  };
-  const env = { GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r' };
-  await main(['file', 'renovate.json', '--ref', 'main'], env, { spawn, remote: null });
-  await main(['permission', 'octocat'], env, { spawn, remote: null });
-  assert.deepStrictEqual(seen, [
-    ['api', 'repos/o/r/contents/renovate.json?ref=main', '-H', 'Accept: application/vnd.github.raw'],
-    ['api', 'repos/o/r/collaborators/octocat/permission', '--jq', '.permission'],
-  ]);
-});
-
 test('run-info reports a failed job before the run has concluded', async () => {
   const payload = JSON.stringify({ number: 7, pull_request: { number: 7, head: { ref: 'claude/x', repo: { full_name: 'org/app' } } } });
   const { out } = await forge(['run-info', '196'], {
@@ -445,33 +437,6 @@ test('review-info gives the gh state name, and inline comments on request', asyn
   await assert.rejects(forge(['review-info', '4'], routes), /needs a numeric id/);
 });
 
-test('on GitHub the lookups read gh api and answer in the same shape', async () => {
-  const answers = {
-    'repos/o/r/actions/runs/5': {
-      id: 5, run_number: 2, display_title: 'agent-dispatch plan 9', path: '.github/workflows/claude_plan_issue.yaml', event: 'issues',
-      status: 'completed', conclusion: 'success', head_sha: 'abc', head_branch: 'main', head_repository: { full_name: 'o/r' },
-      triggering_actor: { login: 'octocat' }, created_at: '2026-11-13T00:00:00Z', name: 'Claude Plan Issue',
-    },
-    'repos/o/r/issues/comments/7': { id: 7, body: 'hi', user: { login: 'octocat' }, issue_url: 'https://api.github.com/repos/o/r/issues/9' },
-    'repos/o/r/pulls/9/reviews/3': { id: 3, state: 'COMMENTED', body: 'note', user: { login: 'octocat' } },
-  };
-  const spawn = (cmd, args) => {
-    assert.deepStrictEqual([cmd, args[0]], ['gh', 'api']);
-    return { status: 0, stdout: JSON.stringify(answers[args[1]]) };
-  };
-  const ask = async (argv) => {
-    let out = '';
-    await main(argv, { GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r' }, { spawn, remote: null, write: (s) => (out += s) });
-    return JSON.parse(out);
-  };
-  const run = await ask(['run-info', '5']);
-  assert.deepStrictEqual(
-    [run.workflowFile, run.event, run.displayTitle, run.conclusion, run.actor.login, run.headRepository.nameWithOwner, run.failedJobs],
-    ['claude_plan_issue.yaml', 'issues', 'agent-dispatch plan 9', 'success', 'octocat', 'o/r', []],
-  );
-  assert.deepStrictEqual([(await ask(['comment-info', '7'])).number, (await ask(['review-info', '9', '3'])).state], [9, 'COMMENTED']);
-});
-
 test('short flags mean what gh means by them in each command', () => {
   assert.deepStrictEqual(parseArgs(['-f', 'a=1'], 'workflow run').opts, { field: ['a=1'] });
   assert.deepStrictEqual(parseArgs(['-f'], 'label create').opts, { force: true });
@@ -479,31 +444,28 @@ test('short flags mean what gh means by them in each command', () => {
   assert.deepStrictEqual(parseArgs(['-F', 'body.md'], 'pr comment').opts, { bodyFile: 'body.md' });
 });
 
-test('on GitHub every argument goes to gh untouched', async () => {
-  const seen = [];
-  const spawn = (cmd, args) => {
-    seen.push([cmd, args]);
-    return { status: 3 };
-  };
-  const args = ['pr', 'view', '12', '--json', 'title', '--some-flag-forge-does-not-know'];
-  const code = await main(args, { GITHUB_SERVER_URL: 'https://github.com' }, { spawn, remote: null });
-  assert.deepStrictEqual(seen, [['gh', args]]);
-  assert.strictEqual(code, 3, 'gh exit status is passed through');
+test('detect takes the server from the environment, then the remote', () => {
+  const remote = { host: 'code.example', repo: 'o/r' };
+  assert.strictEqual(detect({ GITHUB_SERVER_URL: 'https://actions.example' }, remote).server, 'https://actions.example');
+  assert.strictEqual(detect({ FORGE_URL: 'https://mine.example', GITHUB_SERVER_URL: 'https://actions.example' }, remote).server, 'https://mine.example');
+  const local = detect({}, remote);
+  assert.deepStrictEqual([local.server, local.repo], ['https://code.example', 'o/r']);
 });
 
-test('detect picks the forge from the environment, then the remote', () => {
-  assert.strictEqual(detect({ GITHUB_SERVER_URL: 'https://github.com' }, null).kind, 'github');
-  assert.strictEqual(detect({ GITHUB_SERVER_URL: 'https://code.example' }, null).kind, 'forgejo');
-  assert.strictEqual(detect({ GITHUB_SERVER_URL: 'https://code.example', FORGE_KIND: 'github' }, null).kind, 'github');
-  assert.strictEqual(detect({}, { host: 'github.com', repo: 'o/r' }).kind, 'github');
-  const local = detect({}, { host: 'code.example', repo: 'o/r' });
-  assert.deepStrictEqual([local.kind, local.server, local.repo], ['forgejo', 'https://code.example', 'o/r']);
-  assert.strictEqual(detect({}, null).kind, 'github', 'nothing to go on: behave like gh');
-  assert.throws(() => detect({ FORGE_KIND: 'gitlab' }, null), /FORGE_KIND must be/);
+test('a checkout that still points at GitHub is refused before any request', async () => {
+  let asked = 0;
+  const fetch = async () => asked++;
+  const remote = { host: 'github.com', repo: 'o/r' };
+  await assert.rejects(main(['pr', 'list'], { FORGEJO_TOKEN: 't' }, { fetch, remote }), /points at GitHub/);
+  assert.strictEqual(asked, 0);
+});
+
+test('with no server to go on, it says which setting is missing', async () => {
+  await assert.rejects(main(['pr', 'list'], {}, { remote: null }), /set FORGE_URL/);
 });
 
 test('detect prefers the explicit token and repo', () => {
-  const t = detect({ FORGE_KIND: 'forgejo', FORGE_TOKEN: 'a', GH_TOKEN: 'b', GITHUB_TOKEN: 'c', GH_REPO: 'x/y', GITHUB_REPOSITORY: 'p/q' }, null);
+  const t = detect({ FORGE_TOKEN: 'a', GH_TOKEN: 'b', GITHUB_TOKEN: 'c', GH_REPO: 'x/y', GITHUB_REPOSITORY: 'p/q' }, null);
   assert.deepStrictEqual([t.token, t.repo], ['a', 'x/y']);
 });
 

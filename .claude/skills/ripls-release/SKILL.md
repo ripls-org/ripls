@@ -38,7 +38,7 @@ The user has provided: `$version`
 
 ### Step 3 — Deploy server to prod (if needed)
 
-Ask the user if they want to deploy the server to prod before the app release. If yes, remind them to trigger the deploy workflow from GitHub Actions targeting the 'prod' environment (this is a manual step in the GitHub UI — provide the link).
+Ask the user if they want to deploy the server to prod before the app release. If yes, remind them to run the **Build and Deploy Docker Image** workflow from the repository's Actions tab targeting the 'prod' environment (a manual step — provide the link). When the release PR carries the `<!-- ripls-release-cut: vX.Y.Z -->` marker, merging it deploys prod, tags the release and starts Release App, so this step and Step 8 are done for you.
 
 **This step is also the web app release.** The Flutter web build is compiled and copied into `server/services/web/app_assets/` (`npm run build:web:prod`), and `build_and_deploy_container.yaml` rebuilds that bundle and `//go:embed`s it into the server container. There is no separate web deploy — the web app ships with the server. So a prod server deploy releases the new web client; skipping the server deploy means the web app stays on the previous version even after the iOS/Android release.
 
@@ -91,7 +91,7 @@ After the PR is reviewed and merged, tell the user what to do next (do NOT execu
    ```
 
 3. Monitor the release:
-   - Go to GitHub Actions > Release App and watch both iOS and Android jobs
+   - Go to the Actions tab > Release App and watch both iOS and Android jobs
    - Check [App Store Connect](https://appstoreconnect.apple.com/teams/c20df7de-4156-4347-8298-be402f561082/apps/6754605194/testflight/ios) for the iOS build
    - Check [Google Play Console](https://play.google.com/console/u/0/developers/6244056806996728059/app/4974837172956229507/releases/overview) for the Android build
    - **Web:** the Release App workflow builds iOS and Android only — it does not ship web. The web client was released by the Step 3 prod server deploy. If you skipped that deploy, the web app is still on the previous version; run it now to put web in sync with this release.

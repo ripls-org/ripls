@@ -8,10 +8,6 @@ name: Renovate PR Automation
 #   to merge the pull request once its required checks pass. `main` requires
 #   no approving review, so no approval has to be supplied.
 #
-#   On GitHub this workflow had a second job that approved these pull
-#   requests, because the ruleset there required a review that Renovate could
-#   not give itself. That job went with the move to Forgejo (#3293).
-#
 # - **Label absent** (Terraform provider and toolchain majors, the Android
 #   Gradle plugin, base images, fastlane gems): these need a
 #   person's eyes. Library majors and Flutter packages carry the label since
@@ -46,7 +42,7 @@ jobs:
   request-human-review:
     # Same-repo only: pull_request_target runs with base-repo permissions, and
     # an author login is not proof of where the head branch lives.
-    # vars.RENOVATE_BOT_LOGIN is the Renovate account's login on this forge.
+    # vars.RENOVATE_BOT_LOGIN is the Renovate account's login.
     if: >-
       ${{ vars.RENOVATE_BOT_LOGIN != '' &&
           github.event.pull_request.head.repo.full_name == github.repository &&

@@ -2,37 +2,28 @@
 'use strict';
 
 /**
- * forge — one command for issues and pull requests on either forge (#3293).
+ * forge — issues, pull requests, runs and releases on Forgejo (#3293).
  *
- * The project is moving from GitHub to Forgejo, and until the cut-over the
- * same workflows, agent prompts and skills run on both. `gh` only talks to
- * GitHub, so they call this instead. It takes the `gh` forms the repo
- * already uses and answers in `gh`'s JSON shape:
+ * Workflows, agent prompts and skills call this. It takes the arguments of
+ * GitHub's `gh`, which people and agents already know, and answers in `gh`'s
+ * JSON shape:
  *
  *   forge pr view 12 --json headRefName,mergeable --jq .mergeable
  *   forge pr list --head claude/fix-1 --state open --json number
  *   forge pr comment 12 --body-file notes.md
  *   forge issue create --title "…" --label claude-fix
  *
- * On GitHub it hands the arguments to `gh` untouched, so nothing about
- * GitHub behaviour changes. On Forgejo it calls the REST API
- * (forge_forgejo.js).
- *
- * Which forge: FORGE_KIND=github|forgejo if set; otherwise the server URL
- * Actions provides (GITHUB_SERVER_URL); otherwise the `origin` remote.
- *
- * On Forgejo it reads, first one set wins:
+ * It calls Forgejo's REST API (forge_forgejo.js). Settings, first one set
+ * wins (Forgejo Actions provides the GITHUB_* names too):
  *   server   FORGE_URL, FORGEJO_SERVER_URL, GITHUB_SERVER_URL, origin's host
  *   token    FORGE_TOKEN, GH_TOKEN, FORGEJO_TOKEN, GITHUB_TOKEN
  *   repo     -R/--repo, GH_REPO, FORGEJO_REPOSITORY, GITHUB_REPOSITORY, origin
  *
  * Covered: pr view|list|create|edit|ready|merge|diff|checks|comment,
- * issue view|list|create|edit|comment, label create, run view,
- * workflow run, release create. Anything else exits 2 on Forgejo rather than
- * guessing.
+ * issue view|list|create|edit|comment, label list|create, run view,
+ * workflow run, release create. Anything else exits 2 rather than guessing.
  *
- * Two commands are forge's own, for things `gh` only reaches through
- * `gh api` with a GitHub-shaped path. They work on both forges:
+ * Some commands are forge's own:
  *
  *   forge file <path> [--ref <ref>]   print a file's contents at a ref
  *   forge permission <login>          print admin | write | read | none
@@ -40,8 +31,8 @@
  *                                     member of the organization (default:
  *                                     the repository's owner)
  *
- * Three more look one thing up by id and print it as JSON in one shape on
- * both forges. The agent's request validation is built on them:
+ * Three more look one thing up by id and print it as JSON. The agent's
+ * request validation is built on them:
  *
  *   forge run-info <run id>                    a workflow run
  *   forge comment-info <comment id>            an issue or PR comment
@@ -50,7 +41,7 @@
 
 const fs = require('fs');
 const { spawnSync } = require('child_process');
-const { createClient, commands, lookups, commentInfo, reviewInfo, orgMember, ForgeError } = require('./forge_forgejo.js');
+const { createClient, commands, lookups, orgMember, ForgeError } = require('./forge_forgejo.js');
 
 // flag → [option key, takes a value, repeatable]
 const FLAGS = {
@@ -98,7 +89,7 @@ const FLAGS_BY_COMMAND = {
   'pr merge': { '-d': FLAGS['--delete-branch'], '-m': FLAGS['--merge'], '-s': FLAGS['--squash'] },
 };
 
-// Commands gh does not have. On GitHub these are answered through `gh api`.
+// Commands gh does not have.
 const FORGE_ONLY = new Set(['file', 'permission', 'member', 'run-info', 'comment-info', 'review-info']);
 
 function parseArgs(argv, command = '') {
@@ -147,11 +138,12 @@ function parseRemote(url) {
 
 function detect(env, remote) {
   const server = env.FORGE_URL || env.FORGEJO_SERVER_URL || env.GITHUB_SERVER_URL || (remote ? `https://${remote.host}` : '');
-  let kind = env.FORGE_KIND;
-  if (!kind) kind = !server || /^https?:\/\/github\.com\/?$/.test(server) ? 'github' : 'forgejo';
-  if (!['github', 'forgejo'].includes(kind)) throw new ForgeError(`FORGE_KIND must be github or forgejo, not "${kind}"`);
+  // A clone made before the move still has the old origin; say so instead of
+  // sending the Forgejo token to GitHub.
+  if (/^https?:\/\/(www\.)?github\.com(\/|$)/.test(server)) {
+    throw new ForgeError('this checkout points at GitHub; set origin to the Forgejo repository, or set FORGE_URL and GH_REPO');
+  }
   return {
-    kind,
     server,
     token: env.FORGE_TOKEN || env.GH_TOKEN || env.FORGEJO_TOKEN || env.GITHUB_TOKEN || '',
     repo: env.GH_REPO || env.FORGEJO_REPOSITORY || env.GITHUB_REPOSITORY || (remote ? remote.repo : ''),
@@ -191,77 +183,6 @@ function inputsOf(pairs = []) {
 function idArg(value, what) {
   if (!/^\d+$/.test(String(value || ''))) throw new ForgeError(`${what} needs a numeric id, got "${value || ''}"`);
   return String(value);
-}
-
-function ghJson(spawn, path) {
-  const res = spawn('gh', ['api', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  if (res.error) throw new ForgeError(`could not run gh: ${res.error.message}`);
-  if (res.status !== 0) throw new ForgeError(`gh api ${path}: ${String(res.stderr || '').trim().slice(0, 300)}`);
-  return JSON.parse(res.stdout);
-}
-
-// GitHub's run object, in the shape lookups.runInfo gives for Forgejo.
-function githubRunInfo(r) {
-  return {
-    databaseId: r.id,
-    number: r.run_number,
-    displayTitle: r.display_title,
-    workflowFile: String(r.path || '').split('/').pop(),
-    event: r.event,
-    status: r.status,
-    conclusion: r.conclusion || '',
-    headSha: r.head_sha,
-    headBranch: r.head_branch,
-    headRepository: { nameWithOwner: r.head_repository ? r.head_repository.full_name : null },
-    pullRequestNumber: (r.pull_requests || [])[0]?.number ?? null,
-    actor: r.triggering_actor ? { login: r.triggering_actor.login } : null,
-    url: r.html_url,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-    name: r.name,
-    // GitHub concludes a run before anything reacts to it, so `conclusion`
-    // already says whether it failed.
-    failedJobs: [],
-  };
-}
-
-// The id lookups on GitHub: fetch with `gh api`, answer in the shared shape.
-function githubLookup(group, verb, positional, opts, repo, spawn) {
-  if (group === 'run-info') return githubRunInfo(ghJson(spawn, `repos/${repo}/actions/runs/${idArg(verb, group)}`));
-  if (group === 'comment-info') return commentInfo(ghJson(spawn, `repos/${repo}/issues/comments/${idArg(verb, group)}`));
-  const base = `repos/${repo}/pulls/${idArg(verb, group)}/reviews/${idArg(positional[0], group)}`;
-  return reviewInfo(ghJson(spawn, base), opts.comments ? ghJson(spawn, `${base}/comments?per_page=100`) : null);
-}
-
-// forge's own commands on GitHub. `{owner}/{repo}` is filled in by gh from
-// GH_REPO or the checkout when no repository was named.
-function githubOwn(group, verb, positional, opts, env, spawn, write) {
-  const repo = opts.repo || env.GH_REPO || env.GITHUB_REPOSITORY || '{owner}/{repo}';
-  if (group.endsWith('-info')) {
-    write(render({ json: githubLookup(group, verb, positional, opts, repo, spawn), jsonAlways: true }, opts));
-    return 0;
-  }
-  let args;
-  if (group === 'member') {
-    if (!verb) throw new ForgeError('member needs a login');
-    const org = opts.org || repo.split('/')[0];
-    // 204 for a member; anything else, including a token that cannot see the
-    // list, is "false": on a trust question the safe answer is no.
-    const res = spawn('gh', ['api', `orgs/${org}/members/${verb}`, '--silent'], { stdio: ['ignore', 'ignore', 'ignore'] });
-    process.stdout.write(res.status === 0 ? 'true\n' : 'false\n');
-    return 0;
-  }
-  if (group === 'file') {
-    if (!verb) throw new ForgeError('file needs a path');
-    const ref = opts.ref ? `?ref=${encodeURIComponent(opts.ref)}` : '';
-    args = ['api', `repos/${repo}/contents/${verb}${ref}`, '-H', 'Accept: application/vnd.github.raw'];
-  } else {
-    if (!verb) throw new ForgeError('permission needs a login');
-    args = ['api', `repos/${repo}/collaborators/${verb}/permission`, '--jq', '.permission'];
-  }
-  const res = spawn('gh', args, { stdio: 'inherit' });
-  if (res.error) throw new ForgeError(`could not run gh: ${res.error.message}`);
-  return res.status === null ? 1 : res.status;
 }
 
 function mergeMethod(opts) {
@@ -346,6 +267,10 @@ async function run(client, repo, group, verb, positional, opts) {
           addAssignees: await resolveMe(client, opts.addAssignee),
         })).url,
       };
+    case 'label list':
+      return {
+        json: await commands.labelList(client, repo, { limit: opts.limit ? Number(opts.limit) : undefined, fields: fields(opts) }),
+      };
     case 'label create': {
       if (!positional[0]) throw new ForgeError('label create needs a name');
       await commands.labelCreate(client, repo, {
@@ -407,7 +332,7 @@ async function run(client, repo, group, verb, positional, opts) {
 }
 
 // gh's --jq prints strings raw, like `jq -r`. Use the real jq so expressions
-// behave identically on both forges.
+// behave the way they do in gh.
 function applyJq(value, expr) {
   const res = spawnSync('jq', ['-r', expr], { input: JSON.stringify(value), encoding: 'utf8' });
   if (res.error) throw new ForgeError(`--jq needs the jq program: ${res.error.message}`);
@@ -429,18 +354,11 @@ function render(result, opts) {
 async function main(argv, env = process.env, deps = {}) {
   const remote = deps.remote !== undefined ? deps.remote : parseRemote(originUrl());
   const target = detect(env, remote);
-  const spawn = deps.spawn || spawnSync;
   const own = FORGE_ONLY.has(argv[0]);
-  if (target.kind === 'github' && !own) {
-    const res = spawn('gh', argv, { stdio: 'inherit' });
-    if (res.error) throw new ForgeError(`could not run gh: ${res.error.message}`);
-    return res.status === null ? 1 : res.status;
-  }
   // forge's own commands take their argument where others take a verb.
   const [group, verb = '', ...rest] = argv;
   const { positional, opts } = parseArgs(rest, own ? group : `${group} ${verb}`);
   const write = deps.write || ((s) => process.stdout.write(s));
-  if (target.kind === 'github') return githubOwn(group, verb, positional, opts, env, spawn, write);
   const repo = opts.repo || target.repo;
   if (!target.server) throw new ForgeError('no Forgejo server: set FORGE_URL');
   const client = createClient({ baseUrl: target.server, token: target.token, fetch: deps.fetch || fetch });

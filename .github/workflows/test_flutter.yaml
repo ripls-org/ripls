@@ -25,12 +25,9 @@ on:
   # No path filter on PRs: this is a required check, so it must report on every
   # PR. The `changes` job gates the real work — a PR that doesn't touch Flutter
   # paths skips the `test` job, which reports success and satisfies the required
-  # check (the GitHub-recommended pattern for path-scoped required checks; #2287).
+  # check (#2287).
   pull_request:
     branches: [main]
-  # See test_terraform for why: a freshly published repo's root commit gives
-  # GitHub no `before` to diff paths against, so path-filtered workflows never
-  # fire there and dispatch is the only way to verify them (#2953).
   workflow_dispatch:
 
 env:
@@ -190,21 +187,19 @@ jobs:
       # One tester per CPU this job is actually allowed. Dart counts the host's
       # CPUs and ignores the runner container's CPU limit
       # (runners/docker-compose.yml), so left to itself it sizes the pool for
-      # the whole 20-thread host. Node reads the limit, and on a GitHub-hosted
-      # runner with no limit it simply reports the VM's CPU count.
+      # the whole 20-thread host. Node reads the limit.
       - name: Run Flutter tests
         run: |
           cd app
           flutter test --concurrency="$(node -p 'require("os").availableParallelism()')" --reporter github
 
   # Forgejo has no `workflow_run` trigger, so a failure here on a claude/* or
-  # renovate/* pull request is handed to its CI fixer by this job (#3293). It
-  # never runs on GitHub, where the fixers listen for workflow_run themselves.
+  # renovate/* pull request is handed to its CI fixer by this job (#3293).
   # See .github/scripts/ci_failure_hook.sh.
   fixer:
     name: Hand a failure to the CI fixer
     needs: [test]
-    if: ${{ failure() && github.server_url != 'https://github.com' && github.event_name == 'pull_request' }}
+    if: ${{ failure() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
@@ -233,7 +228,7 @@ jobs:
   settled:
     name: Checks settled
     needs: [fixer]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.server_url != 'https://github.com' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ${{ vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     steps:
       - run: "true"

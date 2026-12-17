@@ -27,31 +27,32 @@ on:
 
 jobs:
   dispatch:
-    # GitHub-hosted: the composite needs a sparse checkout, which must not run
-    # on a reused self-hosted workspace.
     runs-on: ubuntu-latest
     steps:
-      - name: Require the agent bridge
+      # A person started this and is waiting for a release, so a missing agent
+      # is an error here, not a skip.
+      - name: Require the agent repo
         env:
-          APP_ID: ${{ vars.AGENT_DISPATCH_APP_ID }}
           AGENT_REPO: ${{ vars.AGENT_REPO }}
         run: |
-          if [ -z "$APP_ID" ] || [ -z "$AGENT_REPO" ]; then
-            echo "::error::AGENT_DISPATCH_APP_ID and AGENT_REPO must be set to cut a release."
+          if [ -z "$AGENT_REPO" ]; then
+            echo "::error::The AGENT_REPO variable must be set to cut a release."
             exit 1
           fi
 
       - name: Checkout dispatch action
         uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/actions/agent-dispatch
+          # `scripts` is for scripts/forge, which the action needs.
+          sparse-checkout: |
+            .github/actions/agent-dispatch
+            scripts
           persist-credentials: false
 
       - name: Dispatch to the agent
         uses: ./.github/actions/agent-dispatch
         with:
-          app-id: ${{ vars.AGENT_DISPATCH_APP_ID }}
-          private-key: ${{ secrets.AGENT_DISPATCH_PRIVATE_KEY }}
+          dispatch-token: ${{ secrets.AGENT_DISPATCH_TOKEN }}
           agent-repo: ${{ vars.AGENT_REPO }}
           mode: release-cut
           instruction: ${{ inputs.bump }}

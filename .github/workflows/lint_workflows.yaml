@@ -1,6 +1,6 @@
 name: Lint Workflows
 
-# Correctness gate for the GitHub Actions workflows themselves, plus every
+# Correctness gate for the Actions workflows themselves, plus every
 # standalone shell script in the repo. Runs on any change under .github/ or to
 # any *.sh, and lints every workflow (not just the changed ones, so a rename
 # that breaks a `needs:`/`uses:` reference elsewhere is caught):

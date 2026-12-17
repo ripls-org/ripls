@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
@@ -110,6 +112,7 @@ void main() {
 
     test('sets loading state during check', () async {
       const token = 'valid-token';
+      final answer = Completer<InvitationCheckResult>();
       final response = InvitationCheckResult(
         isValid: true,
         communityId: 'community-123',
@@ -119,20 +122,15 @@ void main() {
       );
 
       when(mockAuthService.checkInvitation(shortCode: token))
-          .thenAnswer((_) async {
-        // Simulate delay
-        await Future.delayed(const Duration(milliseconds: 10));
-        return response;
-      });
+          .thenAnswer((_) => answer.future);
 
       final notifier = container.read(registerProvider.notifier);
       final checkFuture = notifier.checkShortCode(token);
 
-      // Check loading state immediately
-      await Future.delayed(const Duration(milliseconds: 1));
+      // The server has not answered yet.
       expect(container.read(registerProvider).isCheckingInvitation, isTrue);
 
-      // Wait for completion
+      answer.complete(response);
       await checkFuture;
       expect(container.read(registerProvider).isCheckingInvitation, isFalse);
     });
