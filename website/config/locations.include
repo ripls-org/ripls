@@ -49,6 +49,15 @@ location = /reset-password {
     try_files /reset-password.html =404;
 }
 
+# Retired text-message pages (#113). Released apps link to /sms-terms.html as
+# their Terms of Service, so these must keep working.
+location = /sms-terms.html {
+    return 301 /terms.html;
+}
+location = /sms-opt-in.html {
+    return 301 /terms.html;
+}
+
 # Everything else: static files.
 location / {
     try_files $uri $uri/ =404;
