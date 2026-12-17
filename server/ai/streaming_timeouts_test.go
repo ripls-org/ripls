@@ -19,8 +19,7 @@ func TestStreamTimeout(t *testing.T) {
 		{"anthropic sonnet text", ProviderTypeAnthropic, "claude-sonnet-4-5", false, 45 * time.Second},
 		{"anthropic opus text", ProviderTypeAnthropic, "claude-opus-4-5", false, 45 * time.Second},
 
-		{"openai gpt-5-mini text", ProviderTypeOpenAI, "gpt-5-mini", false, 75 * time.Second},
-		{"openai gpt-5-mini versioned text", ProviderTypeOpenAI, "gpt-5-mini-2026-03-01", false, 75 * time.Second},
+		{"openai default text", ProviderTypeOpenAI, DefaultOpenAIModel, false, 60 * time.Second},
 		{"openai gpt-5.4-nano text", ProviderTypeOpenAI, "gpt-5.4-nano", false, 15 * time.Second},
 		{"openai unknown text", ProviderTypeOpenAI, "gpt-6-turbo", false, 60 * time.Second},
 
@@ -32,7 +31,7 @@ func TestStreamTimeout(t *testing.T) {
 
 		// Image calls — all longer than text equivalents
 		{"anthropic haiku-4-5 image", ProviderTypeAnthropic, "claude-haiku-4-5", true, 60 * time.Second},
-		{"openai gpt-5-mini image", ProviderTypeOpenAI, "gpt-5-mini", true, 150 * time.Second},
+		{"openai default image", ProviderTypeOpenAI, DefaultOpenAIModel, true, 120 * time.Second},
 		{"openai gpt-5.4-nano image", ProviderTypeOpenAI, "gpt-5.4-nano", true, 45 * time.Second},
 		{"openai unknown image", ProviderTypeOpenAI, "gpt-6-turbo", true, 120 * time.Second},
 		{"gemini flash-lite image", ProviderTypeGemini, "vertexai/gemini-2.5-flash-lite", true, 45 * time.Second},
@@ -68,7 +67,7 @@ func TestStreamTimeout_ImageAlwaysLonger(t *testing.T) {
 		model    string
 	}{
 		{ProviderTypeAnthropic, "claude-haiku-4-5"},
-		{ProviderTypeOpenAI, "gpt-5-mini"},
+		{ProviderTypeOpenAI, DefaultOpenAIModel},
 		{ProviderTypeOpenAI, "gpt-5.4-nano"},
 		{ProviderTypeOpenAI, "gpt-6-turbo"},
 		{ProviderTypeGemini, "vertexai/gemini-2.5-flash"},

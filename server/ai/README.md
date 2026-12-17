@@ -114,7 +114,7 @@ method on `Provider`.
 
 - Industry-standard provider
 - Structured output via JSON schema mode
-- Default model: `gpt-5-mini`
+- Default model: `gpt-5.6-luna`
 - Best for: High-quality text generation, broad model selection
 
 ### Anthropic Claude
@@ -155,7 +155,7 @@ When multiple providers are configured, the system uses:
 
 - **Weighted providers**: OpenAI (50%) + Anthropic (50%)
 - **Fallback**: Gemini
-- **Default models**: gpt-5-mini, claude-sonnet-4-5, gemini-2.5-flash
+- **Default models**: gpt-5.6-luna, claude-sonnet-4-5, gemini-2.5-flash
 
 ### Factory Functions
 
@@ -302,7 +302,7 @@ go test -tags=benchmark -v -timeout 10m ./server/ai/eval/ \
 go test -tags=benchmark -v -timeout 45m ./server/ai/eval/ \
   -provider=openai \
   -openai-api-key-file=/tmp/ripls-eval/openai \
-  -openai-models=gpt-5-mini,gpt-5.4-nano
+  -openai-models=gpt-5.6-luna,gpt-5.4-nano
 
 # Gemini via Vertex AI (requires gcloud ADC; no API key)
 go test -tags=benchmark -v -timeout 15m ./server/ai/eval/ \
@@ -335,7 +335,7 @@ The value flags (`-anthropic-api-key=...`, `-openai-api-key=...`) still work and
 | `-anthropic-models`       | `claude-haiku-4-5`             | anthropic  |
 | `-openai-api-key`         | *(empty; skip)*                | openai     |
 | `-openai-api-key-file`    | *(empty; skip)*                | openai     |
-| `-openai-models`          | `gpt-5-mini`                   | openai     |
+| `-openai-models`          | `gpt-5.6-luna`                   | openai     |
 | `-gemini-project`       | *(empty; skip)*                  | gemini     |
 | `-gemini-location`      | `global`                         | gemini     |
 | `-gemini-models`        | `vertexai/gemini-2.5-flash`      | gemini     |

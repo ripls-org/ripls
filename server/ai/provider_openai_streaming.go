@@ -471,10 +471,6 @@ func (p *OpenAIProvider) DetectGearInImageStreaming(ctx context.Context, req *De
 }
 
 // GenerateExperienceFromImageStreaming implements the Provider interface.
-// Note that gpt-5-mini's structured-output streaming buffers JSON output
-// until near end-of-call (see eval doc 2026-04-22 entry); the early-fire
-// window is small in practice. Faithful to the streaming contract for
-// cross-provider uniformity.
 func (p *OpenAIProvider) GenerateExperienceFromImageStreaming(ctx context.Context, image *DetectionImage, region, notes, currentTime string) (<-chan FieldEvent, <-chan ExperienceStreamFinal, error) {
 	imagePart, err := buildOpenAIImageContent(ctx, image)
 	if err != nil {
@@ -545,12 +541,8 @@ func (p *OpenAIProvider) GenerateExperienceFromImageStreaming(ctx context.Contex
 	return fieldsCh, final, nil
 }
 
-// GenerateRequestFromImageStreaming implements the Provider interface. Note
-// that gpt-5-mini's structured-output streaming buffers JSON output until
-// near end-of-call (see eval doc 2026-04-22 entry); this method emits the
-// same shape as text mode but the early-fire fan-out window is small in
-// practice. Faithful to the streaming contract for cross-provider
-// uniformity.
+// GenerateRequestFromImageStreaming implements the Provider interface. It emits
+// the same shape as text mode.
 func (p *OpenAIProvider) GenerateRequestFromImageStreaming(ctx context.Context, image *DetectionImage, region string) (<-chan FieldEvent, <-chan RequestStreamFinal, error) {
 	imagePart, err := buildOpenAIImageContent(ctx, image)
 	if err != nil {

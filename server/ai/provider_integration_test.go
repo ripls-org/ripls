@@ -29,7 +29,7 @@ func getProviderConfigs(ctx context.Context) []providerConfig {
 			name:   "OpenAI",
 			envKey: "OPENAI_API_KEY",
 			createFunc: func(apiKey string) (Provider, error) {
-				return NewOpenAIProvider(apiKey, "gpt-5-mini", DefaultTemperature)
+				return NewOpenAIProvider(apiKey, DefaultOpenAIModel, DefaultTemperature)
 			},
 		},
 		{

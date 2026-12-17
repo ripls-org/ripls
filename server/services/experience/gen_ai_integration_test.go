@@ -152,7 +152,7 @@ func TestGenExperienceFromWebpage_RealLLMs(t *testing.T) {
 			envKey: "OPENAI_API_KEY",
 			envVal: openaiKey,
 			creator: func() (ai.Provider, error) {
-				return ai.NewOpenAIProvider(openaiKey, "gpt-5-mini", ai.DefaultTemperature)
+				return ai.NewOpenAIProvider(openaiKey, ai.DefaultOpenAIModel, ai.DefaultTemperature)
 			},
 		},
 	}
