@@ -66,6 +66,35 @@ def get_release_notes(version)
   File.read(txt_path).strip
 end
 
+# Give a build to the external testers on TestFlight, uploading it first unless
+# it is there already. Both cases wait for Apple to process the build, because
+# one that is still processing can't be handed out.
+def send_to_testflight(api_key:, app_identifier:, version_info:, uploaded: false)
+  options = {
+    api_key: api_key,
+    app_identifier: app_identifier,
+    skip_waiting_for_build_processing: false,
+    distribute_external: true,
+    groups: ["Ripls External Alpha"],  # Group to notify; public link sharing is enabled in App Store Connect
+    changelog: get_release_notes(version_info[:version])  # "What to Test"
+  }
+  if uploaded
+    options.merge!(
+      distribute_only: true,
+      app_version: version_info[:version],
+      build_number: version_info[:build].to_s
+    )
+  end
+
+  upload_to_testflight(**options)
+  UI.success("✅ iOS #{version_info[:full]} is on TestFlight for external testing!")
+rescue StandardError => e
+  raise e unless e.message.include?("Another build is in review")
+
+  UI.important("Another build is in review, so this one was not sent to external testers")
+  UI.success("✅ iOS #{version_info[:full]} build complete (not distributed - build in review)")
+end
+
 # Map a dart-define env file name to the GCP project whose Secret Manager
 # holds the matching Google Maps keys (#1768/#1770).
 def secrets_project_for(env_file)
@@ -260,8 +289,11 @@ platform :ios do
       app_identifier: app_identifier
     )
     if already_uploaded?(planned[:build], latest_build, store: "TestFlight")
-      UI.important("Build #{planned[:build]} already exists on TestFlight, skipping")
-      UI.success("✅ iOS #{planned[:full]} already uploaded")
+      # Uploaded is not the same as handed out: a run that times out while Apple
+      # is processing stops between the two (v0.33.4). Finish the second half;
+      # for a build the testers already have, it changes nothing.
+      UI.important("Build #{planned[:build]} already exists on TestFlight, skipping the build and upload")
+      send_to_testflight(api_key: api_key, app_identifier: app_identifier, version_info: planned, uploaded: true)
       next  # Exit the lane early
     end
 
@@ -312,26 +344,7 @@ platform :ios do
       UI.important("No dSYMs found to upload")
     end
 
-    # Get release notes for "What to Test" field
-    release_notes = get_release_notes(version_info[:version])
-
-    begin
-      upload_to_testflight(
-        api_key: api_key,
-        skip_waiting_for_build_processing: false,  # Wait for processing to enable distribution
-        distribute_external: true,
-        groups: ["Ripls External Alpha"],  # Group to notify; public link sharing is enabled in App Store Connect
-        changelog: release_notes
-      )
-      UI.success("✅ iOS #{version_info[:full]} uploaded to TestFlight for external testing!")
-    rescue StandardError => e
-      if e.message.include?("Another build is in review")
-        UI.important("Another build is in review, skipping TestFlight upload")
-        UI.success("✅ iOS #{version_info[:full]} build complete (upload skipped - build in review)")
-      else
-        raise e
-      end
-    end
+    send_to_testflight(api_key: api_key, app_identifier: app_identifier, version_info: version_info)
   end
 
   desc "Promote latest TestFlight build to App Store review"
