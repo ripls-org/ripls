@@ -110,9 +110,8 @@ jobs:
           git lfs pull
 
       # The suite is already built to run without Google Cloud: VERTEX_AI_PROJECT
-      # is a repo *variable* whose absence makes the Gemini tests self-skip, the
-      # fetch_secret.sh calls below are already `|| true`, and the signed-URL
-      # test skips without real credentials. The one thing that was NOT built
+      # is a repo *variable* whose absence makes the Gemini tests self-skip, and
+      # the signed-URL test skips without real credentials. The one thing that was NOT built
       # for it is this auth step, which errors on an empty input rather than
       # doing nothing — so the whole job died at step 6 in the open-source repo
       # and would die identically on any fork PR, since GitHub never passes
@@ -137,7 +136,7 @@ jobs:
           # Loud, not silent. A degraded run must not be mistakable for a full
           # one: this annotation is what stops "Go Tests passed" from being
           # read as "the Vertex AI path passed".
-          echo "::warning title=Running without Google Cloud credentials::GCP_SERVICE_ACCOUNT_KEY_DEV is unset. Vertex AI, signed-URL and Twilio tests will self-skip; everything else runs."
+          echo "::warning title=Running without Google Cloud credentials::GCP_SERVICE_ACCOUNT_KEY_DEV is unset. Vertex AI and signed-URL tests will self-skip; everything else runs."
           {
             echo "### Go Tests ran without Google Cloud credentials"
             echo
@@ -146,7 +145,6 @@ jobs:
             echo
             echo "- Vertex AI / Gemini provider tests (\`VERTEX_AI_PROJECT\` unset)"
             echo "- GCS signed-URL generation"
-            echo "- Twilio SMS provider (test credentials come from Secret Manager)"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Authenticate to Google Cloud
@@ -256,22 +254,10 @@ jobs:
         env:
           CI: "true"
           VERTEX_AI_PROJECT: ${{ vars.GCP_PROJECT_DEV }}
-          # fetch_secret.sh below resolves "dev" through scripts/gcp_project.sh,
-          # which reads this.
-          GCP_PROJECT_DEV: ${{ vars.GCP_PROJECT_DEV }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           set -o pipefail
-          # Twilio TEST credentials (#2492) from the dev project's Secret
-          # Manager, fetched with the same wrapper as every other secret (the GCP auth
-          # step above already configured gcloud). Tolerant of a not-yet-created
-          # secret: an empty value makes the SMS provider integration test
-          # self-skip instead of failing. No real SMS is sent — test mode uses
-          # magic numbers.
-          TWILIO_TEST_ACCOUNT_SID="$(scripts/fetch_secret.sh dev twilio-test-account-sid 2>/dev/null || true)"
-          TWILIO_TEST_AUTH_TOKEN="$(scripts/fetch_secret.sh dev twilio-test-auth-token 2>/dev/null || true)"
-          export TWILIO_TEST_ACCOUNT_SID TWILIO_TEST_AUTH_TOKEN
           go test -v -json -tags=integration -timeout 20m -coverprofile=coverage.out -covermode=atomic ./... \
             | stdbuf -oL tee test-output.json \
             | gotestfmt --hide=empty-packages,successful-tests

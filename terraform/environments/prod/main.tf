@@ -199,10 +199,6 @@ locals {
     "google-maps-api-key-server",
     "jwt-signing-secret",
     "github-app-private-key-base64",
-    # Twilio platform SMS (#2492). All three exist in ripls-prod GSM.
-    "twilio-account-sid",
-    "twilio-auth-token",
-    "twilio-messaging-service-sid",
   ]
 }
 

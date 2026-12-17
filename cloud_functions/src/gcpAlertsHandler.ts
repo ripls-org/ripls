@@ -105,8 +105,8 @@ const WARN_PATTERNS: RegExp[] = [
   // SLO burn-rate policies (#2624): "... SLO burn rate - fast/slow window".
   // Warn until they prove signal; promote fast-burn to page if warranted.
   /burn\s*rate/i,
-  // Outbound delivery policies (#2569 SMS, #2862 email): "SMS delivery
-  // failures exceed N% of messages". Deliverability degrades a notification
+  // Outbound email delivery policies (#2862): "Email delivery failures
+  // exceed N% of sign-in codes". Deliverability degrades a notification
   // channel rather than taking the service down, and the remedy is usually a
   // provider-side or content change rather than a code fix — warn, not page.
   /delivery\s*fail/i,

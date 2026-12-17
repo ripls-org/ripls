@@ -391,10 +391,8 @@ resource "google_logging_metric" "go_gc_pause_ms" {
 #
 # This is a PROXY for deliverability, not a measurement of it. It includes the
 # time the person spent switching to their inbox, reading, and typing, and it is
-# only observable for codes that were actually used. Nothing in the system sees
-# when a message lands in an inbox: Mailgun reports only that it accepted the
-# message, and the email counterpart of the Twilio delivery callbacks (#2569)
-# does not exist yet.
+# only observable for codes that were actually used. email_delivery_latency below
+# measures delivery itself.
 #
 # Read it as a threshold, not a number: a p95 in the tens of seconds means
 # delivery is not the bottleneck. A p95 in minutes means it is, and that must be
@@ -558,8 +556,8 @@ resource "google_logging_metric" "email_delivery_latency" {
 # a distribution, and ALIGN_COUNT — which counts *points*, not samples — is
 # rejected outright for DISTRIBUTION value types ("The aligner cannot be applied
 # to metrics with kind DELTA and value type DISTRIBUTION"). So the volume floor
-# on the sign-in-code latency alert reads this counter instead, the same
-# ALIGN_DELTA/REDUCE_SUM shape sms_delivery_outcomes gives the SMS floor.
+# on the sign-in-code latency alert reads this counter instead, with
+# ALIGN_DELTA/REDUCE_SUM.
 #
 # The filter must stay byte-identical to email_delivery_latency's, including
 # `delivery_latency_ms>0`. The floor is only meaningful as a count of the P95's
@@ -628,58 +626,5 @@ resource "google_logging_metric" "email_delivery_failures" {
   label_extractors = {
     "email_type"    = "EXTRACT(jsonPayload.email_type)"
     "severity_kind" = "EXTRACT(jsonPayload.bounce_severity)"
-  }
-}
-
-# Outbound SMS delivery outcomes, by terminal status (#2569).
-#
-# The counterpart of the email delivery metrics above, for the channel that got
-# its status-callback handler first and its measurement last: #2569 built
-# HandleSMSStatusCallback and left "define the log-based metric + alert" as
-# unfinished ops work, which then sat unbuilt long enough that
-# docs/sms_notifications.md began describing it as done.
-#
-# One counter rather than the email side's two metrics. That split exists
-# because email latency needs a DISTRIBUTION and failures need a counter —
-# forced by the data, not chosen. SMS has no latency to measure: Twilio reports
-# a lifecycle, not a send timestamp we can stamp and read back the way
-# server/email.stampDeliveryVariables does. What is left is outcomes, and
-# counting successes and failures in a single metric gives the failure *rate* a
-# denominator that always joins — the same property that makes the per-RPC
-# rpc_error_rate ratio reliable.
-#
-# twilio_code is the actionable label: 30007 (carrier filtering), 21610 (the
-# recipient opted out), and 30003 (unreachable handset) call for three different
-# responses, and only the code distinguishes them. It is empty on success.
-resource "google_logging_metric" "sms_delivery_outcomes" {
-  project     = var.project_id
-  name        = "sms_delivery_outcomes_${var.environment}"
-  description = "Count of terminal outbound SMS delivery outcomes by status and Twilio error code"
-
-  filter = <<-EOT
-    ${local.log_source_filter}
-    (jsonPayload.message="sms delivered" OR jsonPayload.message="sms delivery failed")
-  EOT
-
-  metric_descriptor {
-    metric_kind = "DELTA"
-    value_type  = "INT64"
-    unit        = "1"
-
-    labels {
-      key         = "message_status"
-      value_type  = "STRING"
-      description = "delivered, failed, or undelivered"
-    }
-    labels {
-      key         = "twilio_code"
-      value_type  = "STRING"
-      description = "Twilio numeric error code (30007 carrier filtering, 21610 opted out, 30003 unreachable); empty on success"
-    }
-  }
-
-  label_extractors = {
-    "message_status" = "EXTRACT(jsonPayload.message_status)"
-    "twilio_code"    = "EXTRACT(jsonPayload.twilio_code)"
   }
 }

@@ -176,18 +176,6 @@ variable "enable_github_pubsub_channel" {
   default     = false
 }
 
-variable "sms_delivery_failure_rate_threshold" {
-  description = "Fraction of terminal SMS outcomes (0..1) that may be failed/undelivered before the delivery alert fires"
-  type        = number
-  default     = 0.10
-}
-
-variable "sms_delivery_failure_min_count" {
-  description = "Minimum SMS failures within the 30-minute alignment window before the failure fraction can alert; SMS volume is low enough that one failure would otherwise be 100% of a quiet window"
-  type        = number
-  default     = 1 # COMPARISON_GT, so a lone failure cannot fire; two can
-}
-
 variable "email_code_p95_latency_threshold_ms" {
   description = "P95 accepted→delivered latency (ms) for sign-in-code email above which the delivery alert fires"
   type        = number

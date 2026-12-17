@@ -92,8 +92,6 @@
     "test:impact": "go test ./server/impact_metrics/... ./server/services/impact_metrics/... ./server/services/experience/... ./server/services/request/... && cd app && flutter test test/data/repositories/impact_repository_test.dart test/presentation/viewmodels/impact_draft_notifier_test.dart test/presentation/viewmodels/event_modal_view_model_test.dart test/presentation/widgets/impact/completion/ test/presentation/widgets/content/content_metric_sheet_gating_test.dart --reporter expanded && cd .. && npm run lint:dart:i18n",
     "test:server": "go test ./...",
     "test:server:integration": "go test -tags=integration ./...",
-    "test:server:integration:sms": "TWILIO_TEST_ACCOUNT_SID=\"$(scripts/fetch_secret.sh dev twilio-test-account-sid)\" TWILIO_TEST_AUTH_TOKEN=\"$(scripts/fetch_secret.sh dev twilio-test-auth-token)\" go test -tags=integration -run TwilioIntegration -v ./server/notifications/sms/",
-    "test:server:integration:sms:live": "TWILIO_LIVE_ACCOUNT_SID=\"$(scripts/fetch_secret.sh prod twilio-account-sid)\" TWILIO_LIVE_AUTH_TOKEN=\"$(scripts/fetch_secret.sh prod twilio-auth-token)\" TWILIO_LIVE_MESSAGING_SERVICE_SID=\"$(scripts/fetch_secret.sh prod twilio-messaging-service-sid)\" go test -tags=integration -run TwilioLiveSend -v ./server/notifications/sms/",
     "test:server:integration:email:live": "MAILGUN_LIVE_API_KEY=\"$(scripts/fetch_secret.sh dev mailgun-api-key)\" go test -count=1 -tags=integration -run MailgunLiveSend -v ./server/email/",
     "test:server:serial": "go test -p 1 ./... -timeout 10m",
     "test:server:e2e": "cd server && go test -v -timeout 10m -run TestEndToEnd",

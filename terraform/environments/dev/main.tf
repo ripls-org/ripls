@@ -57,13 +57,6 @@ locals {
     "google-maps-api-key-server",
     "jwt-signing-secret",
     "github-app-private-key-base64",
-    # Twilio platform SMS (#2492). Dev shares prod's Twilio account, campaign,
-    # and Messaging Service (a 10DLC campaign binds to one Messaging Service, so
-    # a separate dev campaign isn't worth it) — these mirror the prod values.
-    # The server still won't send until -platform-sms-enabled flips on.
-    "twilio-account-sid",
-    "twilio-auth-token",
-    "twilio-messaging-service-sid",
   ]
 }
 

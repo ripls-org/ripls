@@ -35,11 +35,6 @@ words:
   - llms
   - evals
 
-  # SMS / messaging compliance acronyms
-  - A2P
-  - TCPA
-  - CEMA
-
   # Codebase jargon / identifiers that recur across Go + Dart
   - adhoc
   - connecterr
