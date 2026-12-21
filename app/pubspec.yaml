@@ -20,7 +20,7 @@ dependencies:
   cupertino_icons: ^2.0.0
   device_info_plus: ^13.1.0
   dotted_border: ^3.1.0
-  emoji_picker_flutter: ^4.4.0
+  emoji_picker_flutter: ^5.0.0
   firebase_analytics: ^13.0.0
   # Supplies the Firebase installation ID that RegisterDeviceToken reports.
   # FCM deprecated addressing a push by registration token in favour of the
