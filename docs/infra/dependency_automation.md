@@ -9,8 +9,8 @@ context:
   skills: [issue, audit]
   domain: infra
 freshness:
-  verified_commit: "ba8dbbb"
-  verified_on: "2026-12-02"
+  verified_commit: "815744a"
+  verified_on: "2026-12-22"
 ---
 # Dependency & Toolchain Automation
 
@@ -603,14 +603,11 @@ version Renovate proposes is one the images can build.
 
 #### npm `firebase-admin` 14 — firebase-functions peer cap (`cloud_functions`)
 
-Held at **<14** in `cloud_functions`. `firebase-functions` peer-requires
-`firebase-admin: "^11.10.0 || ^12.0.0 || ^13.0.0"`, and the **latest**
-`firebase-functions` (7.2.5) still caps at v13 — so `firebase-admin@14` fails
-`npm install` with `ERESOLVE` (peer conflict) and the PR can never go green.
-There is no `firebase-functions` release to bump to that widens the range yet, so
-this is a pure upstream wait (capped in `renovate.json`). **Unblock:** a
-`firebase-functions` release whose `firebase-admin` peer range includes `^14`;
-then bump both together and lift the cap.
+Held at **<14** in `cloud_functions` by a cap in `renovate.json`, **but the
+blocker has cleared**. The cap was set because `firebase-functions` did not
+accept `firebase-admin@14` as a peer. The locked `firebase-functions` (7.4.1)
+declares `firebase-admin: "^11.10.0 || ^12.0.0 || ^13.0.0 || ^14.0.0"`.
+**Remaining:** bump `firebase-admin` to 14 and remove the cap.
 
 ### Deferred majors — updatable, but each needs a code migration + manual QA
 
