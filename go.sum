@@ -252,8 +252,8 @@ github.com/lufia/plan9stats v0.0.0-20260330125221-c963978e514e h1:Q6MvJtQK/iRcRt
 github.com/lufia/plan9stats v0.0.0-20260330125221-c963978e514e/go.mod h1:autxFIvghDt3jPTLoqZ9OZ7s9qTGNAWmYCjVFWPX/zg=
 github.com/magiconair/properties v1.18.12 h1:sT9zQpvTB3B4gzrX0tmZNTEaGyg8Zw55MFYRE32Mr9I=
 github.com/magiconair/properties v1.18.12/go.mod h1:Dhd985XPs7jluiymwWYZ0G4Z61jb3vdS329zhj2hYo0=
-github.com/mailgun/mailgun-go/v5 v5.22.5 h1:1NcCuQuVhttz/aeBPmyzbqWxWOy/xT86fOgrMg4vAcA=
-github.com/mailgun/mailgun-go/v5 v5.22.5/go.mod h1:Owb0Xj42LlKShVgyGQ44mxVu5EVtYXldgWsTD/M2dPo=
+github.com/mailgun/mailgun-go/v5 v5.23.2 h1:CqRHdpJOMxVV90oZc3xZxpvUrqkI8moiwVNbnDlAlYs=
+github.com/mailgun/mailgun-go/v5 v5.23.2/go.mod h1:Owb0Xj42LlKShVgyGQ44mxVu5EVtYXldgWsTD/M2dPo=
 github.com/mbleigh/raymond v0.0.0-20250414171441-6b3a58ab9e0a h1:v2cBA3xWKv2cIOVhnzX/gNgkNXqiHfUgJtA3r61Hf7A=
 github.com/mbleigh/raymond v0.0.0-20250414171441-6b3a58ab9e0a/go.mod h1:Y6ghKH+ZijXn5d9E7qGGZBmjitx7iitZdQiIW97EpTU=
 github.com/mdelapenya/tlscert v0.2.0 h1:7H81W6Z/4weDvZBNOfQte5GpIMo0lGYEeWbkGp5LJHI=

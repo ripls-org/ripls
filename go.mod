@@ -23,7 +23,7 @@ require (
 	github.com/gorilla/handlers v1.5.2
 	github.com/invopop/jsonschema v0.14.0
 	github.com/lib/pq v1.12.3
-	github.com/mailgun/mailgun-go/v5 v5.22.5
+	github.com/mailgun/mailgun-go/v5 v5.23.2
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
 	github.com/openai/openai-go/v3 v3.111.0
 	github.com/rwcarlsen/goexif v0.0.0-20190401172101-9e8deecbddbd
