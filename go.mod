@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	cloud.google.com/go/storage v1.72.0
 	connectrpc.com/authn v0.2.0
-	connectrpc.com/connect v1.21.1
+	connectrpc.com/connect v1.16.2
 	firebase.google.com/go/v4 v4.23.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/PuerkitoBio/goquery v1.14.0
