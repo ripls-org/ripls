@@ -9,8 +9,8 @@ context:
   skills: [issue, audit]
   domain: infra
 freshness:
-  verified_commit: "815744a"
-  verified_on: "2026-12-22"
+  verified_commit: "5b63882"
+  verified_on: "2026-12-29"
 ---
 # Dependency & Toolchain Automation
 
@@ -556,7 +556,7 @@ before and after: byte-identical.
 Runtime library: each binding release vendors a fixed `ORT_API_VERSION` that the
 loaded `.so`/`.dylib` must support (ORT 1.N supports API ≤ N). **The binding's own
 version number is not the API version** — read
-`onnxruntime_c_api.h` in the module to find it. Currently binding **v1.38.0**
+`onnxruntime_c_api.h` in the module to find it. Currently binding **v1.38.1**
 against native ORT **1.32.0** in `Dockerfile` and `versions.env`
 (`runners/Dockerfile` takes it from `versions.env`).
 
